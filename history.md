@@ -156,3 +156,84 @@ Things that did not go as planned, and are reported as such:
 Contamination controls held: the λ/p sweep ran entirely with `--no_test_eval` and
 selected on dev loss; the miner refuses `--split test`; each arm has its own output
 directory and result filenames; every GPU job starts with a checksum verify.
+
+## Fourth correction: `missense_recode` was nonsense-containing and 2.08x oversized
+
+Found 2026-11-28 by the project owner, before any of it reached a paper. Full account:
+`INVALIDATION_missense_recode.md`.
+
+`SYNONYMS` is keyed by amino acid and includes `'*'`. Building the missense candidate
+pool as "every codon of every other group" therefore put all three stop codons in it,
+3 of 60 alternatives. At the ~86 codons edited per gene at p=0.3 that is ~4.3 premature
+stops per copy, and only 4.9% of outputs were actually missense. Separately, a swap to a
+different amino acid costs ~2.4 nucleotides against a synonym's ~1.1, so matching the
+number of *codons* edited left the control changing 203.0 nt against the positive's
+97.5 — ratio 2.08.
+
+### The decisive control cost one eval job and no retraining
+
+The measured synonymous-only dose response extrapolated to 203 nt predicted SFR ≈ 0.24
+against an observed MFR of 0.125, which suggested the published finding had the wrong
+sign rather than merely a weak one. Rather than retrain to find out, I evaluated purely
+synonymous recodings at larger p, which needs no code change at all:
+
+| p | 0.3 | 0.5 | 0.6 | 0.7 |
+|---|---|---|---|---|
+| nt changed | 97.5 | 162.5 | **195.1** | 227.5 |
+| SFR | 0.0758 | 0.2301 | **0.2907** | 0.3340 |
+
+At 195 nt — the size the contaminated missense actually used — silent edits flip 29.1%,
+more than double the 12.5% MFR that was being read as protein-awareness. The
+extrapolation had been *conservative*; the true response accelerates faster than
+log-linear between p=0.3 and p=0.5.
+
+### Corrected results, both backbones, paired ARO-clustered CIs
+
+| | DNABERT-2 | NT v2 |
+|---|---|---|
+| MFR − SFR, retracted | +0.0490 | +0.0428 |
+| MFR − SFR, corrected | −0.0161 [−0.0454, +0.0276] | +0.0060 [−0.0113, +0.0356] |
+| ESR missense/syn, retracted | 1.340 | 1.249 |
+| ESR missense/syn, corrected | 1.037 | 0.934 |
+
+The finding is a null, not a reversal: both intervals span zero at every p. But the two
+models now *disagree in sign* where the contaminated control had them agreeing, which is
+what a null looks like across backbones — and two backbones agreeing on a null is
+stronger evidence for the null than either alone.
+
+### Why it survived, and what changed structurally
+
+1. `test_eval_metrics.py:106` is headed "missense is a size-matched destructive
+   control" and asserted codon-count parity — a surrogate. It never compared nucleotide
+   counts and never checked for stops. Every assertion passed while the property named
+   in the heading went untested.
+2. `eval_robustness.py` populated `edit_sizes[p]` from the synonymous variant only and
+   exposed it as `mean_edit_size_nt` per p, so it read as a property of p shared by all
+   conditions. The one number that would have exposed the mismatch was computed for the
+   one condition that did not need it.
+
+Structural fixes, chosen so the class of error is caught rather than this instance:
+per-condition edit sizes; `warn_on_edit_size_mismatch()` refusing to let a >5% mismatch
+pass silently, tested against the historical 2.082 ratio *through the real function*
+(the first version of that test exercised a reimplementation, which proves nothing);
+nucleotide-parity and zero-stop assertions on a realistic-length fixture, since the
+12-codon fixture is too short for stop frequency to bite at all; and paired per-row
+difference columns, because MFR − SFR — the corrected headline — had no interval at all,
+and separate CIs on two rates cannot settle a difference between them.
+
+### What survived untouched
+
+SFR, CFR, DFR, macro-F1, and all of M4: the flip search explores `synonymous_recode`
+only, so the 20.5%-within-12 result and the 27x gap over random are unaffected. Same
+for the M2/M2.5 baselines and the frozen split. M6 needs no re-mine, since the miner
+generates only synonymous positives.
+
+### The pattern
+
+This is the third time in one project that plausible-looking code produced plausible
+numbers and only an independent cross-check caught it (dataset nondeterminism, the
+`hidden_states[-1]` pooling bug, this). Two of the three survived a test suite. The
+common shape: the test confirmed the *label* on a quantity rather than the *claim* about
+it. And note the specific irony — M3 was written to criticise the proposal for comparing
+a 1-nucleotide frameshift against a 98-nucleotide recoding, and shipped its own control
+with a 2x mismatch while doing so.
