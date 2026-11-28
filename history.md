@@ -2,6 +2,20 @@
 
 =====
 
+[2026-11-28 03:20:00]
+Rebuilt the whole environment from a bare clone and re-ran milestones M1 and M2 end to end.
+
+- Rebuilt the toolchain from scratch: `.venv` (5.5 GB, Python 3.9, torch 2.5.1+cu124), the DNABERT-2-117M weights (448 MB HF cache), and a pinned `MAGICS-LAB/DNABERT_2` checkout at `f25bed9`. The old `DNABERT/DNABERT_2` URL is a 404; the project now documents the moved org and pins the commit.
+- Added `requirements.txt`, `scripts/bootstrap_env.sbatch`, `scripts/verify_card_m1.sbatch` and `scripts/patch_dnabert2_attention.sh`, and moved the flash-attention workaround out of the inline GPU script into an idempotent patch script.
+- Fixed three environment bugs found by re-running: setuptools >= 81 dropped `pkg_resources` and breaks `import accelerate`; pyarrow >= 17 removed `PyExtensionType` and breaks `import evaluate` through `datasets` 2.12.0; and `numpy` must stay on 1.24.4 for scikit-learn 1.2.2. All three are now pinned with the reason recorded.
+- Fixed the two audit scripts, which still pointed at the old `data/raw` and `data/processed` paths and could not run against the pipeline's actual output directories.
+- Milestone M1 reproduced exactly: 4,401 / 943 / 944 CARD positives with balanced controls, and all variant-generator invariants hold on 500 sampled test sequences. 96.9% of the 6,288 length-filtered CARD positives are valid coding sequences.
+- Milestone M2 reproduced within run-to-run variance: accuracy 0.9460, macro F1 0.9459, Matthews correlation 0.8930 in 5 minutes 15 seconds on one H100, versus 0.9566 / 0.9565 / 0.9145 in 10 minutes 22 seconds on the reference A5000 run. The same `checkpoint-600` was selected at epoch 2.18.
+- Established why the model result is not bit-identical: `prepare_card_dataset.py` shuffles the control pool before the ARO terms on one shared RNG, so split membership depends on the control count even though the split sizes are fixed by the CARD counts.
+- Added `REPRODUCE.md` with the measured download sizes, timings, queue estimates and the load-bearing pins, and recorded the known gaps: the proposal's figures and `references.bib` are missing from the repo, the MEGARes side of the proposal table has no pipeline, and milestone M3 has no evaluation code yet.
+- Added `.gitignore` rules for `.venv/`, `data/`, `outputs/`, `logs/`, `.cache/` and `DNABERT_2/`, which were previously untracked but unignored.
+=====
+
 [2026-11-06 16:59:33]
 Reported the completed CARD DNABERT-2 fine-tuning run and verified its saved model and test metrics.
 

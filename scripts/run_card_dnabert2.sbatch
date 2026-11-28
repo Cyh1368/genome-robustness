@@ -1,4 +1,15 @@
 #!/bin/bash
+# Milestone 2: fine-tune DNABERT-2-117M on the CARD AMR binary task.
+#
+# Requires bootstrap_env.sbatch and stage_card_dnabert2.sbatch to have finished.
+#
+#   sbatch --dependency=afterok:<stage_job_id> scripts/run_card_dnabert2.sbatch
+#
+# The reported run (job 32221728, 10 m 22 s, macro-F1 0.9565) used one A5000:
+#   sbatch --partition=gpu --gres=gpu:a5000:1 scripts/run_card_dnabert2.sbatch
+# The default below is gpu_h100, which usually starts sooner. Compare
+# `sbatch --test-only` start estimates before submitting; gpu_h200 caps requests
+# at 6 CPUs per GPU, so the -c 12 below would be rejected there.
 #SBATCH --job-name=card-dnabert2
 #SBATCH --partition=gpu_h100
 #SBATCH --gres=gpu:h100:1
@@ -19,14 +30,12 @@ mkdir -p "$HF_HOME" data/card_amr_binary outputs logs
 
 python -c 'import torch, transformers, peft, Bio, sklearn, accelerate'
 test -s data/card_amr_binary/train.csv
+test -d DNABERT_2/finetune
 
-# The cluster Python lacks Python.h, so Triton's optional flash-attention JIT
-# cannot build. DNABERT-2 has a supported PyTorch attention fallback.
-for layer_file in "$HF_HOME"/modules/transformers_modules/zhihan1996/DNABERT-2-117M/*/bert_layers.py; do
-  if [ -f "$layer_file" ]; then
-    sed -i '/^logger = logging.getLogger/a flash_attn_qkvpacked_func = None' "$layer_file"
-  fi
-done
+# Bouchet's container Python has no Python.h, so DNABERT-2's optional Triton
+# flash-attention JIT cannot build. Select the supported PyTorch attention
+# fallback (weights, tokenizer and task are unchanged).
+bash scripts/patch_dnabert2_attention.sh
 
 cd DNABERT_2/finetune
 python train.py \
@@ -51,3 +60,28 @@ python train.py \
   --output_dir "$ROOT/outputs/card_amr_binary_dnabert2" \
   --log_level info \
   --find_unused_parameters False
+
+# Compare against the committed reference metrics from job 32221728.
+python - "$ROOT" <<'PY'
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+new = json.loads((root / "outputs/card_amr_binary_dnabert2/results"
+                         / "card_amr_binary_dnabert2/eval_results.json").read_text())
+ref_path = root / "results/card_amr_binary_dnabert2_eval.json"
+print("\n=== test metrics (this run) ===")
+for k, v in sorted(new.items()):
+    print(f"  {k:<28} {v:.4f}" if isinstance(v, float) else f"  {k:<28} {v}")
+if ref_path.exists():
+    ref = json.loads(ref_path.read_text())
+    print("\n=== vs committed reference (job 32221728) ===")
+    worst = 0.0
+    for k in sorted(set(new) & set(ref)):
+        if not isinstance(new[k], (int, float)) or not isinstance(ref[k], (int, float)):
+            continue
+        d = abs(new[k] - ref[k])
+        worst = max(worst, d)
+        print(f"  {k:<28} {new[k]:.4f}  ref {ref[k]:.4f}  |diff| {d:.4f}")
+    print(f"\nmax absolute difference: {worst:.4f}")
+print("\nTraining complete.")
+PY
