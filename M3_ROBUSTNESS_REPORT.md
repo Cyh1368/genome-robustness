@@ -84,7 +84,7 @@ fragility is largely generic edit sensitivity, not a specific failure to respect
 the genetic code. That is a weaker and more honest claim than "the model ignores
 synonymy", and the control is what makes it visible.
 
-**2. DFR is broken as a metric, and DFR < SFR is the proof.**
+**2. DFR is broken as a within-model metric, and DFR < SFR is the proof.**
 The proposal wants DFR high and SFR low. Measured, DFR (0.0023) is ~33x *below*
 SFR (0.0758) — the opposite ordering. The cause is not model behaviour but
 construction: a synonymous recoding at p=0.3 changes ~98 nucleotides, a frameshift
@@ -92,6 +92,15 @@ changes exactly 1. The model is being asked to react more strongly to a 1-nucleo
 edit than to a 98-nucleotide edit, and "does my prediction change" is largely
 tracking edit magnitude. DFR is reported for completeness and is not used as
 evidence anywhere downstream.
+
+> **Refined by M7.** An earlier draft of this finding implied DFR was essentially
+> noise. It is not. Nucleotide Transformer v2, on this same split, gives DFR 0.0375
+> with frameshift alone at 0.0680 — 34x DNABERT-2's. So DFR demonstrably carries
+> model information, and what is actually wrong with it is narrower and more
+> specific: **DFR and SFR cannot be compared to each other inside one model** as
+> robustness-versus-sensitivity, because their edit sizes differ ~30x. Across models
+> DFR is informative; within a model it is misleading. The demotion in favour of MFR
+> stands, since MFR is size-matched, but see `M7_NT_BASELINE_REPORT.md` finding 5.
 
 **3. MFR is the metric that works, and the model does have some biological signal.**
 `missense_recode` edits exactly the same codon positions under the same seed as
