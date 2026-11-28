@@ -1,6 +1,15 @@
 # M6 — Hard-positive mining
 
-Date: 2026-11-28 · Mine job 34924808 · Train job 34924946
+> **Retrained 2026-11-28.** The mining step is unaffected — `mine_hard_positives.py`
+> generates only *synonymous* positives, which the `missense_recode` fix does not touch,
+> so `data/mined/train_hard_p0.5.tsv` was reused rather than re-mined. But this arm's
+> **negatives** were the contaminated ones, so every number below is being replaced.
+> The headline claim here (worst-case flip distance improves) is measured on synonymous
+> edits and so is methodologically sound; what changes is the model it is measured on.
+> See `INVALIDATION_missense_recode.md`.
+
+Date: 2026-11-28 · Mine job 34924808 (reused) · Train jobs 34924946 (contaminated),
+34956650 (corrected)
 Code: `scripts/mine_hard_positives.py`, `scripts/mine_card_hard_positives.sbatch`
 
 ## A naming correction first

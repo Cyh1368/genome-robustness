@@ -1,8 +1,19 @@
 # M5 — Contrastive fine-tuning (InfoNCE + cross-entropy)
 
-Date: 2026-11-28 · Sweep job 34921782 · Final job 34925349
+> **This milestone's negatives were contaminated and the model has been retrained.**
+> The InfoNCE negative was `missense_recode`, which put a premature stop codon in ~95%
+> of copies at 2.08x the positive's edit size — so the contrastive term was partly
+> teaching the model to *detect stop codons*, not to respect protein consequence.
+> Finding 5 ("ESR doubles to 2.68, the largest effect in the project") is retracted on
+> exactly that point. Numbers below are from the contaminated run and are being
+> replaced; see `INVALIDATION_missense_recode.md` and `results/retracted/`.
+
+Date: 2026-11-28 · Sweep jobs 34921782 (contaminated), 34953658 (corrected) ·
+Final jobs 34925349 (contaminated), 34956649 (corrected)
 Code: `scripts/train_contrastive.py`, `scripts/sweep_card_contrastive.sbatch`,
-`scripts/run_card_contrastive.sbatch` · Comparison: `results/arm_comparison.json`
+`scripts/run_card_contrastive.sbatch` ·
+Comparison: `results/arm_comparison_fixed.json` (corrected),
+`results/retracted/arm_comparison_RETRACTED.json` (original)
 
 ## What the proposal asked for
 
@@ -117,14 +128,27 @@ convincingly by the collapse guard and macro-F1 than by MFR: `mean_cos = 0.0103`
 means embeddings are spread over the sphere rather than collapsed to a point, and
 macro-F1 *improved*.
 
-**5. The representation moved much more than the classification metrics suggest.**
-ESR missense/synonymous went 1.340 → 2.680 — the relative displacement of
-protein-changing versus protein-preserving edits doubled. This is the largest effect
-in the project and it is invisible in SFR/MFR. It says the contrastive term did
-exactly what it was designed to do to the geometry, and it raises a question the
-data here cannot settle: whether a larger τ, a stronger λ, or more epochs would
-eventually push the flip rates to match the geometry, or whether the classifier head
-is the bottleneck.
+**5. RETRACTED — "the largest effect in the project" was stop-codon detection.**
+This finding read: "ESR missense/synonymous went 1.340 → 2.680 — the relative
+displacement of protein-changing versus protein-preserving edits doubled. This is the
+largest effect in the project... It says the contrastive term did exactly what it was
+designed to do to the geometry."
+
+Both ends of that ratio were computed against the contaminated control, and the
+contrastive model was *trained* on it. The negative it was pushed away from was a
+sequence containing ~4 premature stop codons. A contrastive loss can satisfy that
+objective by learning "sequences with premature stops are far from sequences without",
+which produces exactly the large missense displacement reported and has nothing to do
+with the genetic code. The interpretation was not merely unsupported — the experimental
+design made the predicted artefact almost inevitable, and the result was reported as
+confirmation of the mechanism instead of as suspicion of the control.
+
+The corrected baseline ESR is 1.037 with a paired shift difference spanning zero, so
+there was no 1.340 to double in the first place. What the corrected arm actually
+achieves is in the table above; the question this milestone should have asked is whether
+contrastive training makes MFR − SFR significantly *positive* — creating amino-acid
+discrimination the baseline lacks — rather than whether a ratio built on a broken
+control got larger.
 
 **6. The specificity question is unresolved.** CFR (the random-substitution control,
 which carries no protein guarantee) also fell, by 0.0090, though not significantly.
@@ -154,8 +178,8 @@ arms and cancels in the difference. Bootstrapping still clusters on ARO/genome g
 |---|---|
 | SFR drops significantly | **met** at p=0.3; **not met** at p=0.05/0.1 |
 | macro-F1 within 2 points | **met** — 0.9698, actually +0.3 |
-| MFR does not fall, ESR rises above 1.340 | **partly met** — no detected MFR loss (wide CI); ESR 2.680 |
-| MFR − SFR widens | **not established** (CI includes 0) |
+| MFR does not fall, ESR rises above 1.340 | criterion **withdrawn** — 1.340 was an artifact and the criterion asked the model to increase a ratio that is indistinguishable from zero |
+| MFR − SFR becomes significantly positive | the **replacement** criterion, set in `M3_ROBUSTNESS_REPORT.md`; the baseline is −0.0161 [−0.0454, +0.0276] |
 
 ## Deviations from the proposal
 
