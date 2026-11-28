@@ -3,7 +3,7 @@
   "data_dir": "data/frozen/card_amr_binary_v1",
   "split": "test",
   "seed": 0,
-  "timestamp_utc": "2026-11-28T20:10:37+00:00",
+  "timestamp_utc": "2026-11-28T20:29:53+00:00",
   "tokenizer_geometry": {
     "n_covered": 813,
     "seq_len": 813,

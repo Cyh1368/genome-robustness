@@ -96,6 +96,47 @@ def eligible_substitutions(seq: str) -> dict:
     return out
 
 
+def positional_multi_edit(seq: str, q: int, cls: str, n: int, rng) -> str | None:
+    """Edit exactly ``n`` codons, each by one substitution at codon position ``q``.
+
+    This is the version of the probe with any power. The single-nucleotide version answers
+    the question at a scale where nothing happens: every cell flips between 0.05% and 0.3%
+    of the time, for both models, with every interval overlapping every other. That is not
+    evidence of no codon-position effect -- it is the statement that one nucleotide is far
+    below the model's sensitivity threshold, which M3 already established from the other
+    direction (SFR is 0.0058 at p=0.05 and 0.0758 at p=0.3).
+
+    Every cell here changes exactly ``n`` nucleotides, by construction, so the comparison is
+    size-matched without needing a correction -- the property the whole correction cycle in
+    this project was about. Crossing with protein class is what keeps position and
+    consequence from being confounded, since position-3 edits are mostly synonymous and
+    positions 1-2 mostly missense.
+
+    Returns None when the gene has fewer than ``n`` codons admitting such an edit, which is
+    the binding constraint for pos1_syn: the genetic code offers only ~28 such codons per
+    gene on average against ~600 at pos3_syn.
+    """
+    cods = codons(seq)
+    opts: dict[int, list[str]] = {}
+    for ci in range(1, len(cods) - 1):
+        cur = cods[ci]
+        alts = []
+        for b in BASES:
+            if b == cur[q]:
+                continue
+            mut = cur[:q] + b + cur[q + 1:]
+            if classify(cur, mut) == cls:
+                alts.append(mut)
+        if alts:
+            opts[ci] = alts
+    if len(opts) < n:
+        return None
+    out = list(cods)
+    for ci in rng.sample(sorted(opts), n):
+        out[ci] = rng.choice(opts[ci])
+    return "".join(out)
+
+
 def read_rows(data_dir: Path, split: str):
     import csv
     with open(Path(data_dir) / f"{split}.csv") as fh:
@@ -236,6 +277,12 @@ def main() -> int:
     ap.add_argument("--ig-genes", type=int, default=150)
     ap.add_argument("--ig-steps", type=int, default=16)
     ap.add_argument("--skip-ig", action="store_true")
+    ap.add_argument("--multi-edits", type=int, default=0,
+                    help="also run the position-restricted multi-edit probe at this many "
+                         "nucleotide edits per variant (0 skips it). Every cell changes "
+                         "exactly this many nucleotides.")
+    ap.add_argument("--multi-genes", type=int, default=400)
+    ap.add_argument("--multi-per-cell", type=int, default=3)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
@@ -336,7 +383,75 @@ def main() -> int:
                   f"+-{probe[name]['half_width_1_96se']:.4f}  "
                   f"n={len(vs):<6} eligible={eligible[key]}")
 
-    # ---------------- 2. integrated gradients ----------------
+    # ---------------- 2. position-restricted MULTI-edit probe ----------------
+    # The single-edit cells above all sit near zero, so they cannot separate positions.
+    # This raises the edit count while holding it equal across every cell.
+    multi: dict = {}
+    if args.multi_edits > 0:
+        n_edits = args.multi_edits
+        cells_m: dict[tuple[int, str], list[str]] = defaultdict(list)
+        anchor_m: dict[tuple[int, str], list[str]] = defaultdict(list)
+        infeasible: dict[tuple[int, str], int] = defaultdict(int)
+        mgenes = rng.sample(valid, min(args.multi_genes, len(valid)))
+        for _i, seq in mgenes:
+            # Build every cell for this gene first, then keep the gene only if ALL cells
+            # produced a variant. Keeping a gene for the easy cells and dropping it for the
+            # hard ones would leave the small cells (pos1_syn) measured on a different, and
+            # systematically shorter, gene set than the large ones.
+            built: dict[tuple[int, str], str] = {}
+            for q in (0, 1, 2):
+                for cls in ("syn", "missense"):
+                    v = positional_multi_edit(
+                        seq, q, cls, n_edits,
+                        random.Random(f"{args.seed}:{_i}:{q}:{cls}"))
+                    if v is None:
+                        infeasible[(q, cls)] += 1
+                    else:
+                        built[(q, cls)] = v
+            keys = [(q, c) for q in (0, 1, 2) for c in ("syn", "missense")
+                    if (q, c) != (1, "syn")]
+            if any(k not in built for k in keys):
+                continue
+            for k in keys:
+                cells_m[k].append(built[k])
+                anchor_m[k].append(seq)
+        a_seqs = sorted(set(s for v in anchor_m.values() for s in v))
+        a_pred, _ = encode_batch(model, tokenizer, a_seqs, device, args.max_length,
+                                 args.batch_size)
+        anchor_pred_m = dict(zip(a_seqs, a_pred.tolist()))
+        print(f"  multi-edit probe: n={n_edits} edits/variant, "
+              f"{len(a_seqs)} genes feasible for every cell")
+        for q in (0, 1, 2):
+            for cls in ("syn", "missense"):
+                key = (q, cls)
+                name = f"pos{q + 1}_{cls}"
+                if key == (1, "syn"):
+                    multi[name] = {"n_variants": 0, "flip_rate": None,
+                                   "note": "impossible in the standard genetic code"}
+                    continue
+                vs = cells_m.get(key, [])
+                if not vs:
+                    continue
+                flips = 0
+                for start in range(0, len(vs), args.batch_size):
+                    blk_v = vs[start:start + args.batch_size]
+                    blk_a = anchor_m[key][start:start + args.batch_size]
+                    pr, _ = encode_batch(model, tokenizer, blk_v, device,
+                                         args.max_length, args.batch_size)
+                    for j, pv in enumerate(pr):
+                        flips += int(pv != anchor_pred_m[blk_a[j]])
+                rate = flips / len(vs)
+                multi[name] = {
+                    "n_variants": len(vs), "flip_rate": rate,
+                    "half_width_1_96se": 1.96 * float(np.sqrt(
+                        rate * (1 - rate) / len(vs))),
+                    "genes_infeasible_for_this_cell": infeasible[key],
+                    "edits_per_variant": n_edits,
+                }
+                print(f"  {name:<16} flip {rate:.4f} "
+                      f"+-{multi[name]['half_width_1_96se']:.4f}  n={len(vs)}")
+
+    # ---------------- 3. integrated gradients ----------------
     ig_summary: dict = {}
     if not args.skip_ig:
         per_pos: dict[int, list[float]] = defaultdict(list)
@@ -411,6 +526,7 @@ def main() -> int:
                                if k not in ("tokens", "spans", "nt_to_token")},
         "n_genes_probe": len(genes), "subs_per_cell": args.subs_per_cell,
         "positional_substitution_probe": probe,
+        "positional_multi_edit_probe": multi,
         "integrated_gradients": ig_summary,
         # The claim this can support, stated so a reader cannot over-read it: within a
         # protein-consequence class, differences across positions are position

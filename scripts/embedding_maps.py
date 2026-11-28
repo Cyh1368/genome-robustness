@@ -83,9 +83,13 @@ def main() -> int:
     pos = [synonymous_recode(s, args.p, random.Random(f"{args.variant_seed}:{i}:{args.p}"))
            for i, s in genes]
     # reference= makes the missense side exactly size-matched to the synonymous side.
-    neg = [missense_recode(s, args.p, random.Random(f"{args.variant_seed}:{i}:{args.p}"),
+    # Unpacked against `genes` directly: `genes` holds (row, seq) tuples, so zipping it
+    # with `pos` and unpacking `(s, pv)` binds `s` to the whole tuple rather than the
+    # sequence, which reaches the tokenizer as a non-string. The anchor and positive lines
+    # above unpack `for _i, s in genes` and were fine, which is why only this one failed.
+    neg = [missense_recode(s, args.p, random.Random(f"{args.variant_seed}:{row}:{args.p}"),
                            reference=pv)
-           for i, (s, pv) in enumerate(zip(genes, pos))]
+           for (row, s), pv in zip(genes, pos)]
 
     summary: dict = {"p": args.p, "variant_seed": args.variant_seed,
                      "n_genes": len(genes), "models": {}}
