@@ -1,0 +1,6 @@
+id: InstaDeepAI/nucleotide-transformer-v2-100m-multi-species
+tokenizer: EsmTokenizer
+model_max_length: 2048
+vocab: 4107
+nt->token ratio: 0.1710
+test median nt: 861, max nt: 2496

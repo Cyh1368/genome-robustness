@@ -85,3 +85,40 @@ Set up a CARD-based DNABERT-2 fine-tuning workflow and submitted it to the Bouch
 =====
 
 
+
+## Embedding-pooling bug: `hidden_states[-1]` (found during M6 prep)
+
+While cross-checking the M6 miner's shift magnitudes against M3's reported
+embedding shift, the two disagreed by 18x on the same model and data. Traced to:
+
+```python
+hidden = out.hidden_states[-1]   # intended: last LAYER
+```
+
+DNABERT-2's custom modelling code returns `hidden_states` as a **single
+`(B, L, H)` tensor**, not the tuple of per-layer states HF's own BERT returns.
+`[-1]` therefore indexed the last **sequence in the batch**, not the last layer —
+and silently, because the result is still a well-shaped float tensor. The
+subsequent masked-mean then broadcast `(L, H)` against a `(B, L, 1)` mask, so every
+"pooled embedding" was a function of one arbitrary batch member.
+
+Measured before the fix, one sequence embedded 3.90 apart depending only on its
+padding partner, on embeddings of norm 4.40 — most of the vector. After the fix the
+same comparison is 1.9e-06.
+
+Scope, established by grep rather than assumed:
+
+| affected | consequence |
+|---|---|
+| `eval_robustness.py` embedding shift / ESR | **invalid**, recomputed |
+| `eval_robustness.py` flip rates, macro-F1 | **valid** — logits verified padding-invariant (2.6204822 vs 2.6204827) |
+| `train_contrastive.py` InfoNCE term | **invalid** — the loss was a function of batch composition; sweep killed and resubmitted |
+| `flip_distance.py` | **unaffected** — uses logits/margin only, M4 results stand |
+
+Fixed with an explicit `last_layer()` helper that handles both layouts, plus four
+regression tests in `test_eval_metrics.py` that assert padding invariance of the
+pool and assert that `hidden_states[-1]` on the bare tensor *is* the bug.
+
+The lesson worth keeping: the failure produced plausible numbers of the right
+shape at every stage. Nothing raised. The only reason it surfaced is that two
+independent scripts computed the same quantity and were compared.

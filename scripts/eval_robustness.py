@@ -114,6 +114,27 @@ def generate_variants(rows, valid, p_values, k, seed):
     return out, {p: float(np.mean(v)) if v else 0.0 for p, v in edit_sizes.items()}
 
 
+def last_layer(hidden_states):
+    """The (B, L, H) last-layer tensor, whatever the model returns.
+
+    DNABERT-2's custom modelling code returns a single (B, L, H) tensor in
+    `output.hidden_states`, NOT the tuple of per-layer states that HuggingFace's
+    own BERT returns. Writing the obvious `hidden_states[-1]` therefore selects
+    the last *sequence in the batch* rather than the last *layer*, and it does so
+    silently because the result is still a well-shaped float tensor. Every pooled
+    embedding then came from one arbitrary member of the batch and changed when
+    batch composition changed -- a ~4.0 displacement on embeddings of norm ~4.4,
+    which is most of the vector. Measured and confirmed before this fix: the same
+    sequence embedded to vectors 3.9 apart depending on its padding partner.
+
+    Logits were never affected, so all flip rates and macro-F1 stand; only the
+    embedding-shift metric was wrong. Pooled embeddings from before this fix are
+    not comparable to those after it.
+    """
+    return hidden_states[-1] if isinstance(hidden_states, (tuple, list)) \
+        else hidden_states
+
+
 @torch.no_grad()
 def encode(model, tokenizer, texts, batch_size, device, max_length):
     """Predicted class and attention-masked mean-pooled last-layer embeddings.
@@ -133,7 +154,7 @@ def encode(model, tokenizer, texts, batch_size, device, max_length):
         with torch.autocast(device_type=device, dtype=torch.float16, enabled=amp):
             out = model(**enc, output_hidden_states=True)
         preds.append(out.logits.argmax(-1).cpu().numpy())
-        hidden = out.hidden_states[-1]                                  # (B, L, H)
+        hidden = last_layer(out.hidden_states)                            # (B, L, H)
         mask = enc["attention_mask"].unsqueeze(-1).to(hidden.dtype)
         pooled = (hidden * mask).sum(1) / mask.sum(1).clamp(min=1)
         embeds.append(pooled.float().cpu().numpy())

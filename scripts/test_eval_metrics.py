@@ -11,6 +11,7 @@ Usage:
 """
 from __future__ import annotations
 
+import random
 import sys
 from pathlib import Path
 
@@ -24,6 +25,7 @@ from variants import (  # noqa: E402
     missense_recode,
     n_substitutions,
     random_substitute,
+    recodable_positions,
     synonymous_recode,
     translate,
 )
@@ -39,7 +41,47 @@ def check(name: str, ok: bool) -> None:
         sys.exit(1)
 
 
+
+def test_last_layer() -> None:
+    """DNABERT-2 returns `hidden_states` as a bare (B, L, H) tensor, not a tuple of
+    per-layer states. The obvious `hidden_states[-1]` therefore selects the last
+    SEQUENCE IN THE BATCH rather than the last LAYER, silently, because the result
+    is still a well-shaped float tensor. Every pooled embedding then came from one
+    arbitrary batch member and moved when batch composition moved -- measured at
+    3.9 apart on vectors of norm 4.4, i.e. most of the vector. Logits were never
+    affected, so the flip rates were always fine; the embedding-shift metric was
+    not. These tests pin the property that was actually broken, not just the shape.
+    """
+    import torch
+    from eval_robustness import last_layer
+    from train_contrastive import masked_mean_pool
+
+    print("last-layer extraction and padding invariance")
+    single = torch.zeros(3, 7, 5)
+    check("bare (B,L,H) tensor is returned unchanged",
+          tuple(last_layer(single).shape) == (3, 7, 5)
+          and last_layer(single) is single)
+    layers = [torch.zeros(3, 7, 5) + i for i in range(4)]
+    check("tuple of layers still yields the final layer",
+          torch.allclose(last_layer(layers), layers[-1]))
+    check("hidden_states[-1] on the bare tensor is the bug (wrong shape)",
+          tuple(single[-1].shape) != (3, 7, 5))
+
+    real = torch.rand(2, 6, 5)
+    mask = torch.ones(2, 6).long()
+    pooled = masked_mean_pool(real, mask)
+    padded = torch.zeros(2, 11, 5)
+    padded[:, :6] = real
+    padded[:, 6:] = torch.rand(2, 5, 5) * 99        # garbage in the pad slots
+    wide = torch.ones(2, 11).long()
+    wide[:, 6:] = 0
+    check("pooled embedding is invariant to padding",
+          torch.allclose(pooled, masked_mean_pool(padded, wide), atol=1e-6))
+
+
 def main() -> int:
+    test_last_layer()
+
     print("variant generation")
     check("fixture is a valid CDS", is_valid_cds(GENE))
     rows = [(GENE, 1), (GENE, 0), ("NOTACODE", 1)]
@@ -62,10 +104,9 @@ def main() -> int:
           == generate_variants(rows, valid, [0.3], k=4, seed=0)[0][(0, "syn", 0.3)])
 
     print("\nmissense is a size-matched destructive control")
-    import random as _random
     key = "t:0:0.3:0"
-    syn = synonymous_recode(GENE, 0.3, _random.Random(key))
-    mis = missense_recode(GENE, 0.3, _random.Random(key))
+    syn = synonymous_recode(GENE, 0.3, random.Random(key))
+    mis = missense_recode(GENE, 0.3, random.Random(key))
     syn_pos = {i for i, (a, b) in enumerate(zip(codons(GENE), codons(syn))) if a != b}
     mis_pos = {i for i, (a, b) in enumerate(zip(codons(GENE), codons(mis))) if a != b}
     check("same seed touches the same codon positions",
@@ -78,8 +119,26 @@ def main() -> int:
           len(syn_pos) == len(mis_pos))
     check("missense keeps sequence length", len(mis) == len(GENE))
 
+    print("\nflip-distance helpers")
+    from flip_distance import apply_edit, candidate_edits
+    rng0 = random.Random(0)
+    edits = candidate_edits(GENE, set(), 99, rng0)
+    check("candidate_edits returns (position, codon) pairs",
+          bool(edits) and all(isinstance(p, int) and isinstance(c, str) and len(c) == 3
+                              for p, c in edits))
+    check("candidate edits never touch the start or stop codon",
+          all(0 < p < len(codons(GENE)) - 1 for p, _ in edits))
+    one = edits[0]
+    edited = apply_edit(GENE, one[0], one[1])
+    check("apply_edit preserves length", len(edited) == len(GENE))
+    check("apply_edit is synonymous (protein unchanged)", translate(edited) == translate(GENE))
+    check("apply_edit actually changes that codon", codons(edited)[one[0]] != codons(GENE)[one[0]])
+    check("used positions are excluded from later candidates",
+          all(p != one[0] for p, _ in candidate_edits(GENE, {one[0]}, 99, random.Random(0))))
+    check("every interior recodable position is offered exactly once",
+          len(edits) == len(recodable_positions(GENE)))
+
     print("\ncontrol flip rate is size-matched")
-    import random
     rng = random.Random(1)
     recoded = synonymous_recode(GENE, 0.3, rng)
     n = n_substitutions(GENE, recoded)
@@ -134,6 +193,7 @@ def main() -> int:
 
     print("\nAll metric-math tests passed.")
     return 0
+
 
 
 if __name__ == "__main__":
