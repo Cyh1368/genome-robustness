@@ -393,7 +393,7 @@ def main() -> int:
         anchor_m: dict[tuple[int, str], list[str]] = defaultdict(list)
         infeasible: dict[tuple[int, str], int] = defaultdict(int)
         mgenes = rng.sample(valid, min(args.multi_genes, len(valid)))
-        for _i, seq in mgenes:
+        for _i, seq, _lab in mgenes:
             # Build every cell for this gene first, then keep the gene only if ALL cells
             # produced a variant. Keeping a gene for the easy cells and dropping it for the
             # hard ones would leave the small cells (pos1_syn) measured on a different, and
