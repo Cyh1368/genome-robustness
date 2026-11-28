@@ -145,8 +145,13 @@ def build_variants(texts: Sequence[str], p: float, seed: int,
                    hard: Optional[dict] = None):
     """Per-row (positive, negative, has_variants).
 
-    Same seed for both generators, so synonymous_recode and missense_recode edit
-    the same codon positions and the pair differs only in the amino-acid outcome.
+    Same seed for both generators, so they edit the same codon positions, and the
+    positive is passed to missense_recode as `reference` so the negative also matches
+    its per-codon Hamming distance. The pair therefore differs ONLY in whether the
+    amino acid changes. Before that reference existed the negative was ~2x larger and
+    ~95% of them carried premature stops, so the InfoNCE term was substantially
+    teaching "push away sequences containing stop codons"; see
+    INVALIDATION_missense_recode.md.
     """
     positives, negatives, valid = [], [], []
     for i, seq in enumerate(texts):
