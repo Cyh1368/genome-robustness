@@ -1,8 +1,16 @@
 # M7 — Nucleotide Transformer v2 as a second backbone
 
-Date: 2026-11-28 · Job 34926994 (H100, 17m11s total)
-Code: `scripts/stage_nt_v2.sbatch`, `scripts/run_card_nt.sbatch` ·
-Results: `results/robustness_ntv2_card_test.json`, `results/NT_V2_TOKENIZER_FACTS.txt`
+> **MFR and the missense/synonymous ratios below were re-measured on 2026-11-28.**
+> Finding 2 is retracted: the genetic-code signal did not replicate, because the
+> contaminated `missense_recode` had manufactured it in both models. SFR, CFR, DFR,
+> macro-F1 and finding 3 are unaffected. See `INVALIDATION_missense_recode.md`.
+
+Date: 2026-11-28 · Jobs 34926994 (train + eval, H100 17m11s), 34954231 (corrected eval)
+Code: `scripts/stage_nt_v2.sbatch`, `scripts/run_card_nt.sbatch`,
+`scripts/eval_card_nt_robustness.sbatch` ·
+Results: `results/robustness_ntv2_fixed_test.json` (corrected),
+`results/retracted/robustness_ntv2_card_test_RETRACTED.json` (original),
+`results/NT_V2_TOKENIZER_FACTS.txt`
 
 ## Why this milestone exists
 
@@ -51,6 +59,12 @@ same frozen test split, same variant seeds.
 
 ## Results
 
+> **MFR and every missense/synonymous figure below were re-measured on 2026-11-28**
+> after `missense_recode` was found to be introducing premature stops at 2.08x the
+> synonymous edit size. SFR, CFR, DFR, macro-F1 and the per-label split are unchanged,
+> which is itself a check: only the missense-dependent quantities moved. See
+> `INVALIDATION_missense_recode.md`.
+
 | metric | DNABERT-2-117M | NT v2-100m |
 |---|---|---|
 | macro-F1 (unedited) | 0.9666 | 0.9507 |
@@ -61,37 +75,72 @@ Robustness on the same 1863 valid-CDS test rows:
 | rate | p=0.05 | p=0.1 | p=0.3 | 95% CI at p=0.3 |
 |---|---|---|---|---|
 | SFR — DNABERT-2 | 0.0058 | 0.0132 | 0.0758 | [0.0489, 0.0994] |
-| SFR — NT v2 | 0.0149 | 0.0234 | **0.0772** | [0.0384, 0.1196] |
+| SFR — NT v2 | 0.0149 | 0.0234 | **0.0772** | [0.0382, 0.1191] |
 | CFR — DNABERT-2 | 0.0096 | 0.0141 | 0.0565 | [0.0470, 0.0731] |
-| CFR — NT v2 | 0.0163 | 0.0245 | **0.0793** | [0.0483, 0.1146] |
-| MFR — DNABERT-2 | 0.0102 | 0.0200 | 0.1247 | [0.1132, 0.1421] |
-| MFR — NT v2 | 0.0196 | 0.0316 | **0.1200** | [0.0865, 0.1538] |
+| CFR — NT v2 | 0.0163 | 0.0245 | **0.0793** | [0.0484, 0.1150] |
+| MFR — DNABERT-2 | 0.0068 | 0.0136 | 0.0597 | [0.0489, 0.0809] |
+| MFR — NT v2 | 0.0165 | 0.0246 | **0.0832** | [0.0580, 0.1119] |
+
+Mean nucleotides changed at p=0.3 is 97.51 for **all three** conditions in both models
+(synonymous, missense, control), which is the property the retracted control did not
+have. Note that corrected MFR now tracks CFR closely in both models — NT's 0.0832
+against a control of 0.0793, DNABERT-2's 0.0597 against 0.0565 — which is the
+signature of a metric that has stopped measuring anything beyond edit size.
 
 Derived quantities at p=0.3:
 
-| quantity | DNABERT-2 | NT v2 |
-|---|---|---|
-| MFR − SFR | +0.0490 | +0.0428 |
-| SFR − CFR | +0.0193 | **−0.0021** |
-| DFR frameshift | 0.0020 | **0.0680** |
-| DFR nonsense | 0.0026 | 0.0070 |
-| ESR missense/synonymous | 1.340 | 1.249 |
-| ESR destructive/synonymous | 0.083 | 0.609 |
-| SFR by label (non-resistant / resistant) | 0.1003 / 0.0508 | **0.1169 / 0.0367** |
+| quantity | DNABERT-2 | NT v2 | was (retracted) |
+|---|---|---|---|
+| MFR − SFR | −0.0161 | +0.0060 | ~~+0.0490 / +0.0428~~ |
+| SFR − CFR | +0.0193 | **−0.0021** | unchanged |
+| DFR frameshift | 0.0020 | **0.0680** | unchanged |
+| DFR nonsense | 0.0026 | 0.0070 | unchanged |
+| ESR missense/synonymous | 1.037 | 0.934 | ~~1.340 / 1.249~~ |
+| ESR destructive/synonymous | 0.083 | 0.609 | unchanged |
+| SFR by label (non-resistant / resistant) | 0.1003 / 0.0508 | **0.1169 / 0.0367** | unchanged |
 
 ## Findings
 
-**1. The central fragility result replicates, and closely.** At p=0.3 the two
-backbones are nearly on top of each other: SFR 0.0758 vs 0.0772, MFR 0.1247 vs
-0.1200, MFR−SFR +0.0490 vs +0.0428. Two independently pretrained 100M-parameter
-models, different tokenisers, different corpora, same fragility to within a point.
-The M3 headline is a property of this task and this family of models, not of
-DNABERT-2.
+**1. The central fragility result replicates, and closely where it is measured
+cleanly.** At p=0.3 the two backbones are within 0.14 points of each other on SFR
+(0.0758 vs 0.0772) — the metric that never depended on the broken control. Two
+independently pretrained 100M-parameter models, different tokenisers, different
+corpora, same fragility to synonymous recoding. The M3 headline is a property of this
+task and this family of models, not of DNABERT-2.
 
-**2. The genetic-code signal replicates too.** MFR > SFR in both, by a similar
-margin, and ESR missense/synonymous is above 1 in both (1.340, 1.249). So "reacts
-somewhat more to protein-changing edits than to protein-preserving ones at matched
-edit size, but weakly" is not architecture-specific either.
+Corrected, the picture is more nuanced than the retracted version, which claimed the
+two agreed "to within a point" on MFR too. They do not: corrected MFR is 0.0597 vs
+0.0832 and CFR is 0.0565 vs 0.0793, gaps of ~2.3 points. So the two models agree
+closely on sensitivity to *synonymous* edits and disagree on sensitivity to *any*
+large edit, with NT more reactive overall. The replicated quantity is SFR; the
+roughly-model-specific quantity is the response to edit magnitude.
+
+**2. RETRACTED — the genetic-code signal does not replicate, because it was never
+there.** This finding used to read "MFR > SFR in both, by a similar margin, and ESR
+missense/synonymous is above 1 in both (1.340, 1.249)", concluding that weak
+protein-consequence sensitivity was not architecture-specific. Both margins came from
+the contaminated missense control described in `INVALIDATION_missense_recode.md`.
+
+Corrected, with the control now editing the same codon positions at the same per-codon
+Hamming distance and introducing zero stop codons:
+
+| | DNABERT-2 | NT v2 |
+|---|---|---|
+| MFR − SFR, retracted | +0.0490 | +0.0428 |
+| MFR − SFR, corrected | **−0.0161** [−0.0454, +0.0276] | **+0.0060** [−0.0113, +0.0356] |
+| ESR missense/syn, retracted | 1.340 | 1.249 |
+| ESR missense/syn, corrected | **1.037** | **0.934** |
+| paired embedding-shift difference | +0.074 [−0.166, +0.515] | −0.239 [−0.426, +0.127] |
+
+Both paired intervals span zero, and the two models now disagree in *sign* (+0.006 vs
+−0.016) where the contaminated control had them agreeing. That disagreement is what a
+null looks like across two backbones. The replicated finding is the opposite one: **at
+matched edit size neither model distinguishes protein-changing from
+protein-preserving edits**, and the ESR ratios straddle 1.0 (1.037, 0.934) rather than
+sitting above it. Two backbones agreeing on a null is stronger evidence for the null
+than either alone — and it is the more useful result, because it says the fragility
+being measured is generic sequence-change sensitivity in genome LMs generally, not a
+quirk of one tokenizer or attention scheme.
 
 **3. The random-control critique gets *stronger*, not weaker.** For NT,
 SFR − CFR = **−0.0021** at p=0.3: random nucleotide substitutions, which carry no
