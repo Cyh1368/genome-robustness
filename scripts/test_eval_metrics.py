@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Unit tests for eval_robustness.py's metric math, without loading a model.
+
+These exist because the first version of eval_robustness.py assigned
+dictionary-style keys into a list and nobody noticed until it ran. The metric
+aggregation and the cluster bootstrap are the parts that are easy to get wrong
+and hard to notice, so they are tested against hand-computable cases.
+
+Usage:
+    python scripts/test_eval_metrics.py
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from eval_robustness import cluster_bootstrap, generate_variants  # noqa: E402
+from variants import (  # noqa: E402
+    codons,
+    is_valid_cds,
+    missense_recode,
+    n_substitutions,
+    random_substitute,
+    synonymous_recode,
+    translate,
+)
+
+# A tiny synthetic gene: start, 9 codons, stop. Long enough to have recodable
+# interior positions and to be a valid CDS.
+GENE = ("ATG" "GCT" "TTT" "GGT" "CCG" "AAA" "TTC" "GAG" "CTG" "ACG" "TAA")
+
+
+def check(name: str, ok: bool) -> None:
+    print(f"  {'PASS' if ok else 'FAIL'}  {name}")
+    if not ok:
+        sys.exit(1)
+
+
+def main() -> int:
+    print("variant generation")
+    check("fixture is a valid CDS", is_valid_cds(GENE))
+    rows = [(GENE, 1), (GENE, 0), ("NOTACODE", 1)]
+    valid = [is_valid_cds(s) for s, _ in rows]
+    variants, edit_sizes = generate_variants(rows, valid, [0.05, 0.3], k=4, seed=0)
+    check("invalid rows get no variants", not any(i == 2 for i, _, _ in variants))
+    check("every condition has k variants",
+          all(len(v) == 4 for v in variants.values()))
+    check("conditions are syn/ctrl/miss/frameshift/nonsense",
+          {c for _, c, _ in variants} == {"syn", "ctrl", "miss", "frameshift", "nonsense"})
+    check("synonymous variants preserve the protein",
+          all(translate(s) == translate(GENE) for s in variants[(0, "syn", 0.3)]))
+    check("frameshift destroys the protein",
+          all(translate(s) != translate(GENE) for s in variants[(0, "frameshift", 0.0)]))
+    check("nonsense truncates the protein",
+          all(len(translate(s)) < len(translate(GENE))
+              for s in variants[(0, "nonsense", 0.0)]))
+    check("generation is deterministic in the seed",
+          generate_variants(rows, valid, [0.3], k=4, seed=0)[0][(0, "syn", 0.3)]
+          == generate_variants(rows, valid, [0.3], k=4, seed=0)[0][(0, "syn", 0.3)])
+
+    print("\nmissense is a size-matched destructive control")
+    import random as _random
+    key = "t:0:0.3:0"
+    syn = synonymous_recode(GENE, 0.3, _random.Random(key))
+    mis = missense_recode(GENE, 0.3, _random.Random(key))
+    syn_pos = {i for i, (a, b) in enumerate(zip(codons(GENE), codons(syn))) if a != b}
+    mis_pos = {i for i, (a, b) in enumerate(zip(codons(GENE), codons(mis))) if a != b}
+    check("same seed touches the same codon positions",
+          syn_pos == mis_pos and len(syn_pos) > 0)
+    check("synonymous edit keeps every amino acid",
+          [translate(syn)[i] for i in syn_pos if i < len(translate(syn))]
+          == [translate(GENE)[i] for i in syn_pos if i < len(translate(GENE))])
+    check("missense edit changes the protein", translate(mis) != translate(GENE))
+    check("missense changes as many codons as the synonymous edit",
+          len(syn_pos) == len(mis_pos))
+    check("missense keeps sequence length", len(mis) == len(GENE))
+
+    print("\ncontrol flip rate is size-matched")
+    import random
+    rng = random.Random(1)
+    recoded = synonymous_recode(GENE, 0.3, rng)
+    n = n_substitutions(GENE, recoded)
+    control = random_substitute(GENE, n, random.Random(2))
+    check("control changes exactly as many nucleotides as the synonymous edit",
+          n_substitutions(GENE, control) == n)
+
+    print("\ncluster bootstrap behaviour")
+    # 6 rows in 3 families of 2. Metric is 1.0 for family A, 0.0 elsewhere, so
+    # the point estimate is 1/3 and the interval must be able to reach 0 and 1.
+    rowvals = {"m": {i: (1.0 if i < 2 else 0.0) for i in range(6)}}
+    groups = ["A", "A", "B", "B", "C", "C"]
+    boot = cluster_bootstrap(rowvals, groups, list(range(6)), reps=400, seed=7)
+    point = float(np.mean([rowvals["m"][i] for i in range(6)]))
+    lo, hi = boot["m"]["lo95"], boot["m"]["hi95"]
+    check("point estimate is the family-weighted mean", abs(point - 1 / 3) < 1e-9)
+    check("interval brackets the point estimate", lo <= point <= hi)
+    check("interval is not degenerate", hi - lo > 0.2)
+    check("percentiles are ordered", lo < hi)
+
+    # A metric that is constant across every row must have a degenerate interval.
+    flat = {"m": {i: 0.5 for i in range(6)}}
+    b2 = cluster_bootstrap(flat, groups, list(range(6)), reps=100, seed=3)
+    check("constant metric gives a zero-width interval",
+          abs(b2["m"]["lo95"] - 0.5) < 1e-9 and abs(b2["m"]["hi95"] - 0.5) < 1e-9)
+
+    # What clustering is for. When every row in a family carries the same value
+    # (alleles of one ARO term behaving alike), the effective sample size is the
+    # number of families, not the number of rows. A cluster bootstrap reflects
+    # that; resampling rows as if they were independent does not, and reports a
+    # falsely tight interval.
+    identical_within = {"m": {i: float((i // 8) % 2) for i in range(64)}}   # 8 families x 8
+    clustered = cluster_bootstrap(identical_within,
+                                  [f"g{i // 8}" for i in range(64)],
+                                  list(range(64)), reps=400, seed=5)
+    naive = cluster_bootstrap(identical_within,
+                              [f"row{i}" for i in range(64)],
+                              list(range(64)), reps=400, seed=5)
+    w_cluster = clustered["m"]["hi95"] - clustered["m"]["lo95"]
+    w_naive = naive["m"]["hi95"] - naive["m"]["lo95"]
+    print(f"      (8-family cluster width {w_cluster:.3f} vs row-wise width {w_naive:.3f})")
+    check("clustered CIs are wider than treating correlated rows as independent",
+          w_cluster > w_naive)
+
+    # Documented limitation: with a single cluster there is nothing to resample,
+    # so the interval collapses to a point. A dataset with one ARO family would
+    # report a spuriously exact CI; worth remembering when family counts are low.
+    single = cluster_bootstrap({"m": {i: float(i % 2) for i in range(64)}},
+                               ["X"] * 64, list(range(64)), reps=100, seed=5)
+    check("single-cluster bootstrap is degenerate by construction (documented)",
+          abs(single["m"]["hi95"] - single["m"]["lo95"]) < 1e-9)
+
+    print("\nAll metric-math tests passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

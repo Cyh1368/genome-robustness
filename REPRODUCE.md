@@ -185,6 +185,35 @@ elif len(data[0]) == 3:    # [text1, text2, label]  -> sequence-PAIR classificat
 so appending a metadata column to `train.csv` would silently reinterpret the
 whole dataset as sequence pairs.
 
+## Milestone M3 — robustness evaluation
+
+```bash
+sbatch --wait scripts/run_card_dnabert2.sbatch       # re-baseline on the frozen split
+sbatch --wait scripts/build_split_metadata.sbatch    # ARO / genome sidecars
+sbatch --wait scripts/eval_card_robustness.sbatch    # SFR / MFR / DFR / embedding shift
+python scripts/test_eval_metrics.py                  # metric-math unit tests (CPU, no model)
+```
+
+About 6 min to train and 6 min to evaluate on one GPU. `eval_robustness.py`
+verifies the frozen checksums before spending GPU time. Results and their
+interpretation are in
+[`results/CARD_ROBUSTNESS_REPORT.md`](results/CARD_ROBUSTNESS_REPORT.md).
+
+Two things about this harness are easy to get wrong and are worth knowing before
+changing it:
+
+* **fp32 weights + autocast, not a fp16 model.** DNABERT-2's custom attention
+  builds fp32 RoPE tensors, so `.to(torch.float16)` on the whole model dies with
+  "expected scalar type Half but found Float". `--fp16` in training is AMP, which
+  keeps the weights fp32; the harness matches that.
+* **DFR as the proposal defines it is confounded.** A frameshift deletes one
+  nucleotide and a nonsense edit changes three, while a synonymous recoding at
+  p=0.3 changes about 98. Comparing those flip rates measures edit magnitude.
+  `missense_recode` is the size-matched destructive control (same codon positions
+  as `synonymous_recode` under the same seed) and is what conclusions rest on.
+  `random_substitute` is *not* a destructive control: it changes one nucleotide
+  per site, so many of its edits are themselves synonymous.
+
 ## Environment pins that are load-bearing
 
 Do not "upgrade" these without re-running the pipeline; each one is a bug that
@@ -220,6 +249,9 @@ was actually hit:
 * The MEGARes column of the proposal's Table 1 / Figure 1 cannot be regenerated
   from this repository: no MEGARes pipeline or data is tracked. Only the CARD
   side exists in code.
-* Milestone M3 (SFR / DFR / minimum flip distance / embedding shift rate) has no
-  implementation yet. `scripts/variants.py` provides the perturbation half; the
-  evaluation harness still has to be written.
+* Milestone M4 (minimum flip distance) and M5 (contrastive objective) have no
+  implementation yet. `scripts/variants.py` now supplies all four perturbation
+  families the plan needs; the search and the training loop do not exist.
+* The proposal's success criterion is stated in terms of an SFR drop that the
+  measured baseline makes unreachable; see the M3 report for the proposed
+  restatement.

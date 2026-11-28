@@ -2,6 +2,19 @@
 
 =====
 
+[2026-11-28 04:45:00]
+Milestone M3: built the robustness evaluation harness and measured baseline fragility on the frozen CARD split.
+
+- Added `scripts/eval_robustness.py` (SFR, size-matched control flip rate, missense flip rate, DFR, embedding shift rate, macro-F1 with ARO-clustered bootstrap CIs), `scripts/eval_card_robustness.sbatch`, and `scripts/test_eval_metrics.py` (18 unit tests for the metric math, no model needed).
+- Found and fixed a real dtype bug: loading DNABERT-2 as fp16 breaks its custom attention RoPE path, which builds fp32 tensors ("expected scalar type Half but found Float"). The harness now uses fp32 weights under AMP autocast, which is also what `--fp16` training actually does.
+- Found that DFR as the proposal defines it is confounded: a frameshift deletes 1 nucleotide and a nonsense edit changes 3, while a synonymous recoding at p=0.3 changes 98. Comparing them measures edit magnitude, not biological consequence. Added `missense_recode` to `variants.py` as a size-matched destructive control that touches the same codon positions as `synonymous_recode` under the same seed, plus unit tests for it.
+- Result: the baseline does not use the genetic code. At matched codon positions and edit size the missense/synonymous embedding shift ratio is 0.979, i.e. the pooled representation is no further from the anchor when the protein is destroyed than when it is preserved. The decision boundary does carry a weak signal: MFR - SFR = +4.9 points at p=0.3 with barely overlapping CIs, and it is concentrated entirely on CARD positives (+9.4 points) and absent from controls (+0.5).
+- This is a different failure than the proposal predicted. Baseline SFR is only 7.6% at p=0.3 and 0.6% at p=0.05, so the proposal's success criterion ("SFR drops by at least 10 points") is arithmetically unreachable and would reward a model that ignores its input. Recommended restating it as widening MFR - SFR and pushing the missense/synonymous embedding shift ratio above 1, with macro-F1 within 2 points as the collapse guard.
+- Noted that `random_substitute` is not a clean destructive control: it changes one nucleotide per site, so a large share of its edits are themselves synonymous. It came out below SFR (5.65% vs 7.58%) for that reason. Conclusions rest on `missense_recode` instead.
+- Re-baselined M2 on the frozen split (job 34913152): accuracy 0.9666, macro-F1 0.9666, Matthews 0.9336, test loss 0.1351 in 5m09s on one H100. This is now the canonical baseline; the pre-freeze numbers are not comparable to anything.
+- Had to cancel and resubmit the queued retrain: Slurm had pinned it to a drained node with a 2-hour projected start while a fresh submission started immediately.
+=====
+
 [2026-11-28 04:05:00]
 Milestone M2.5: found and fixed a dataset reproducibility bug, then froze the canonical split.
 

@@ -152,6 +152,35 @@ def random_substitute(seq: str, n_changes: int, rng: random.Random | None = None
     return "".join(chars)
 
 
+def missense_recode(seq: str, p: float = 0.3, rng: random.Random | None = None) -> str:
+    """Replace a fraction ``p`` of the recodable interior codons with codons for a
+    DIFFERENT amino acid.
+
+    This is the size-matched destructive control. DFR as originally defined
+    compares the gene to a frameshift (one nucleotide deleted) or a nonsense edit
+    (three nucleotides changed), while SFR at p=0.3 changes ~98 nucleotides -- a
+    ~30x difference in edit size. A model that is merely tracking edit magnitude
+    would show a high SFR and a low DFR for reasons that have nothing to do with
+    the genetic code, so SFR and DFR cannot be compared directly.
+
+    With the same seed, ``missense_recode`` and ``synonymous_recode`` pick the
+    same codon positions and change the same number of codons; the only
+    difference is whether the amino acid changes. SFR(p) vs this vs
+    ``random_substitute`` at the same p is the apples-to-apples comparison.
+    """
+    rng = rng or random.Random()
+    cods = codons(seq)
+    positions = recodable_positions(seq)
+    if not positions:
+        return seq
+    k = max(1, round(p * len(positions)))
+    for i in rng.sample(positions, min(k, len(positions))):
+        current = CODON_TABLE[cods[i]]
+        alternatives = [c for aa, cs in SYNONYMS.items() if aa != current for c in cs]
+        cods[i] = rng.choice(alternatives)      # always a different amino acid
+    return "".join(cods)
+
+
 def n_substitutions(original: str, edited: str) -> int:
     """Number of differing nucleotides between two equal-length sequences."""
     return sum(a != b for a, b in zip(original, edited))
