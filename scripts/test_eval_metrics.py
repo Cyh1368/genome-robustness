@@ -169,6 +169,29 @@ def main() -> int:
     check("protein still changes when reference is omitted",
           translate(b) != translate(long_gene))
 
+    print("\nedit-size guard fires on the failure it exists to catch")
+    # A guard that has never fired is the same mistake as the test that asserted
+    # codon-count parity under a heading claiming size-matching: it confirms its own
+    # label. These exercise the real function in eval_robustness, not a copy of it.
+    from eval_robustness import warn_on_edit_size_mismatch
+    check("guard fires on the historical 2.08x mismatch",
+          len(warn_on_edit_size_mismatch({("syn", 0.3): 97.51,
+                                          ("miss", 0.3): 203.0}, [0.3])) == 1)
+    check("guard is silent on the corrected 1.0000 ratio",
+          warn_on_edit_size_mismatch({("syn", 0.3): 97.51,
+                                      ("miss", 0.3): 97.51}, [0.3]) == [])
+    check("guard tolerates 1% drift",
+          warn_on_edit_size_mismatch({("syn", 0.3): 97.51,
+                                      ("miss", 0.3): 98.5}, [0.3]) == [])
+    check("guard fires on 10% drift",
+          len(warn_on_edit_size_mismatch({("syn", 0.3): 97.51,
+                                          ("miss", 0.3): 107.3}, [0.3])) == 1)
+    check("guard is silent when a condition has no recorded size",
+          warn_on_edit_size_mismatch({("syn", 0.3): 97.51}, [0.3]) == [])
+    check("guard checks the control condition too, not only missense",
+          len(warn_on_edit_size_mismatch({("syn", 0.3): 97.51,
+                                          ("ctrl", 0.3): 203.0}, [0.3])) == 1)
+
     print("\nflip-distance helpers")
     from flip_distance import apply_edit, candidate_edits
     rng0 = random.Random(0)

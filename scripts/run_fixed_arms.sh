@@ -51,12 +51,19 @@ H_FLIP=$(sbatch --parsable --dependency=afterok:"$HTRAIN" \
 TAG="hard_${SFX}",EXPECT_VARIANTS_SHA=$VSHA \
     scripts/run_card_flip_distance.sbatch)
 
+# BASE_ROB is the *paired* baseline eval: it carries the per-row block the paired
+# bootstrap needs plus the corrected per-condition edit sizes.
+# BASE_FLIP reuses the existing M4 baseline rather than recomputing it: the flip
+# search explores synonymous_recode only, which this fix does not touch, and it runs
+# against the unchanged M2 baseline checkpoint. Recomputing it would spend ~7 GPU
+# minutes to reproduce a file that cannot differ.
 CMP=$(sbatch --parsable --dependency=afterok:"$C_ROB:$H_ROB:$C_FLIP:$H_FLIP" \
     --export=ALL,\
-BASE_ROB=results/robustness_baseline_fixed_test.json,\
-BASE_FLIP=results/flip_distance_baseline.json,\
-ARMS="contrastive:results/robustness_contrastive_${SFX}_test.json:results/flip_distance_contrastive_${SFX}.json,hard:results/robustness_hard_${SFX}_test.json:results/flip_distance_hard_${SFX}.json",\
-OUT=results/arm_comparison_fixed.json,NOTE=corrected missense control, \
+BASE_ROB=results/robustness_baseline_fixed_paired_test.json,\
+BASE_FLIP=results/flip_distance_dnabert2_card_test.json,\
+ARMS="contrastive=results/robustness_contrastive_${SFX}_test.json hard=results/robustness_hard_${SFX}_test.json",\
+ARMS_FLIP="contrastive=results/flip_distance_contrastive_${SFX}.json hard=results/flip_distance_hard_${SFX}.json",\
+OUT=results/arm_comparison_fixed.json, \
     scripts/compare_arms.sbatch)
 
 printf 'STEP3b_train_contrastive %s\nSTEP3c_train_hard        %s\nSTEP3d_contrastive_rob     %s\nSTEP3e_contrastive_flip    %s\nSTEP3f_hard_rob              %s\nSTEP3g_hard_flip             %s\nSTEP3h_compare_arms          %s\n' \

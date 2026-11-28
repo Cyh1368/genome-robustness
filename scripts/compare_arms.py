@@ -60,6 +60,28 @@ def derived_series(per_row: dict, a: str, b: str) -> dict:
     return {i: sa[i] - sb[i] for i in sa.keys() & sb.keys()}
 
 
+def flip_series(doc: dict) -> tuple[dict, dict]:
+    """Per-row (flipped-within-budget, censored-adjusted distance) from a flip JSON.
+
+    Censored rows -- those that never flipped inside the budget -- get distance
+    budget+1. That is a lower bound on the true distance, so the distance comparison
+    is conservative in both directions and the flip-within-budget indicator is the
+    primary statistic. M6's report quoted a paired flip-distance CI that no script
+    could regenerate; this is that computation, committed.
+    """
+    budget = doc["budget"]
+    flip, dist = {}, {}
+    for e in doc["per_sequence"]:
+        i = int(e["row"])
+        flip[i] = 0.0 if e["censored"] else 1.0
+        dist[i] = float(budget + 1) if e["censored"] else float(e["distance"])
+    return flip, dist
+
+
+def flip_groups(doc: dict) -> dict:
+    return {int(e["row"]): e["group"] for e in doc["per_sequence"]}
+
+
 def paired_bootstrap(base: dict, arm: dict, groups: dict, reps: int,
                      seed: int, better: str = "lower"):
     """Cluster bootstrap of mean(arm - baseline) over shared rows."""
@@ -108,6 +130,11 @@ def main() -> None:
     ap.add_argument("--reps", type=int, default=2000)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default="results/arm_comparison.json")
+    ap.add_argument("--baseline_flip", default="",
+                    help="baseline flip_distance JSON; enables the paired "
+                         "minimum-flip-distance comparison")
+    ap.add_argument("--arm_flip", action="append", default=[],
+                    help="name=path.json, matched up with --arm")
     args = ap.parse_args()
 
     base_doc = json.loads(Path(args.baseline).read_text())
@@ -122,6 +149,14 @@ def main() -> None:
         doc = json.loads(Path(path).read_text())
         arms[name] = doc
 
+    base_flip = None
+    if args.baseline_flip:
+        base_flip = json.loads(Path(args.baseline_flip).read_text())
+    arm_flips = {}
+    for spec in args.arm_flip:
+        name, path = spec.split("=", 1)
+        arm_flips[name] = json.loads(Path(path).read_text())
+
     out = {"baseline": args.baseline, "arms": {},
            "reps": args.reps, "seed": args.seed,
            "timestamp_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -129,7 +164,23 @@ def main() -> None:
                    "arms are paired on identical recodings of identical genes"}
 
     print(f"baseline: {args.baseline}")
+    if base_flip is not None:
+        bf, bd = flip_series(base_flip)
+        bgroups = flip_groups(base_flip)
     for name, doc in arms.items():
+        if base_flip is not None and name in arm_flips:
+            af, ad = flip_series(arm_flips[name])
+            out["arms"].setdefault(name, {})["flip_distance"] = {
+                "flipped_within_budget": paired_bootstrap(
+                    bf, af, bgroups, args.reps, args.seed, better="higher"),
+                "distance_censored_at_budget_plus_1": paired_bootstrap(
+                    bd, ad, bgroups, args.reps, args.seed, better="lower"),
+            }
+            fd = out["arms"][name]["flip_distance"]
+            f0 = fd["flipped_within_budget"]
+            print(f"  [{name}] paired flip-within-budget "
+                  f"{f0['baseline_mean']:.4f} -> {f0['arm_mean']:.4f}  "
+                  f"diff {f0['diff']:+.4f} [{f0['lo95']:+.4f}, {f0['hi95']:+.4f}]")
         series = {m: row_series(doc["per_row"], m) for m in METRICS}
         for dname, (a, b, _) in DERIVED.items():
             series[dname] = derived_series(doc["per_row"], a, b)

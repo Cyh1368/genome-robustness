@@ -198,6 +198,39 @@ def cluster_bootstrap(rowvals: dict[str, dict[int, float]], groups, valid_idx, r
             for m, v in samples.items() if len(v) >= 10}
 
 
+def warn_on_edit_size_mismatch(mean_edit, p_values, tol: float = 0.05):
+    """Warn when two conditions being compared change different numbers of nucleotides.
+
+    Flip rates are only comparable across conditions when the conditions change
+    comparable numbers of nucleotides. The missense control was silently 2.08x larger
+    than the synonymous one, and the resulting MFR - SFR of +0.049 was published as
+    genetic-code sensitivity; see INVALIDATION_missense_recode.md. Warns rather than
+    aborting so a deliberate size-unmatched comparison stays possible, but never lets
+    one pass silently.
+
+    Returns the list of warning strings so tests can assert on the real code path
+    rather than on a reimplementation of it -- the failure mode that let the original
+    bug through a test whose heading claimed the property it did not check.
+    """
+    found = []
+    for p in p_values:
+        syn_size = mean_edit.get(("syn", p), float("nan"))
+        for cond in ("miss", "ctrl"):
+            size = mean_edit.get((cond, p), float("nan"))
+            if not syn_size or not (size == size):
+                continue
+            ratio = size / syn_size
+            if abs(ratio - 1.0) > tol:
+                found.append(
+                    f"WARNING: at p={p:g}, condition '{cond}' changes {size:.1f} "
+                    f"nucleotides vs synonymous {syn_size:.1f} (ratio {ratio:.3f}). "
+                    f"Flip rates for these two conditions are NOT size-matched and "
+                    f"their difference is not interpretable as biology.")
+    for w in found:
+        print(w, flush=True)
+    return found
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model-path", required=True)
@@ -237,24 +270,7 @@ def main() -> int:
     variants, mean_edit = generate_variants(rows, valid, args.p_values,
                                             args.variants_per_seq, args.seed)
 
-    # Edit-size guard. Flip-rate comparisons across conditions are only meaningful
-    # when the conditions change comparable numbers of nucleotides; the missense
-    # control was silently 2.08x larger than the synonymous one for exactly this
-    # reason and the resulting MFR - SFR looked like genetic-code sensitivity.
-    # Warn rather than abort so a deliberate size-unmatched comparison stays
-    # possible, but never let it be silent.
-    for p in args.p_values:
-        syn_size = mean_edit.get(("syn", p), float("nan"))
-        for cond in ("miss", "ctrl"):
-            size = mean_edit.get((cond, p), float("nan"))
-            if not syn_size or not (size == size):
-                continue
-            ratio = size / syn_size
-            if abs(ratio - 1.0) > 0.05:
-                print(f"WARNING: at p={p:g}, condition '{cond}' changes {size:.1f} "
-                      f"nucleotides vs synonymous {syn_size:.1f} (ratio {ratio:.3f}). "
-                      f"Flip rates for these two conditions are NOT size-matched and "
-                      f"their difference is not interpretable as biology.", flush=True)
+    warn_on_edit_size_mismatch(mean_edit, args.p_values)
 
     anchor_texts = [rows[i][0] for i in valid_idx]
     pos_of = {i: n for n, i in enumerate(valid_idx)}
