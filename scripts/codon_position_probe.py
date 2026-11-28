@@ -170,28 +170,57 @@ def integrated_gradients(model, tokenizer, seq: str, target_class: int, device,
     """Per-token IG magnitude toward ``target_class``, baseline = zero embedding.
 
     IG(x) = (x - b) * (1/m) sum_m d f / dx |_(b + a_m (x - b)),  a_m = (m+0.5)/m.
-    Midpoint rule, which is the standard m-step approximation and is what captum's
-    IntegratedGradients uses. The baseline is the zero vector rather than a padding
-    embedding because a padding baseline carries its own nonzero attribution and would
-    bias every position toward whichever tokens happen to be padding.
+    Midpoint rule, the standard m-step approximation.
+
+    Implemented with a forward hook on the embedding module rather than the usual
+    ``inputs_embeds=`` argument, because DNABERT-2's custom code cannot accept that
+    argument. Its BERTModel.forward validates ``inputs_embeds`` and then calls
+    ``self.embeddings(input_ids, token_type_ids, position_ids)`` WITHOUT passing it on, so
+    the kwarg is accepted, checked, and silently dropped; the embedding module then sees
+    input_ids=None and raises "Must specify either input_ids or input_embeds!". That
+    message also misnames the parameter, which is how this took two failed jobs to find.
+
+    The hook sidesteps the broken plumbing without patching any model code: the model runs
+    its completely normal path with real input_ids and the hook swaps the embedding
+    module's OUTPUT for the interpolated tensor. Everything downstream, including the custom
+    RoPE attention, sees what it would normally see, so no part of the attribution depends
+    on a modified forward.
+
+    The zero baseline zeroes word AND token-type embeddings, because both are added inside
+    the module whose output is interpolated. A padding-embedding baseline would carry its
+    own nonzero attribution and bias every position toward whichever tokens are padding.
     """
     enc = tokenizer(seq, add_special_tokens=True, truncation=True,
                     max_length=max_length, return_tensors="pt").to(device)
-    emb_layer = model.get_input_embeddings()
-    with torch.no_grad():
-        real = emb_layer(enc["input_ids"])
-    baseline = torch.zeros_like(real)
-    scaled = torch.empty(steps, *real.shape, device=device, dtype=real.dtype)
-    for m in range(steps):
-        a = (m + 0.5) / steps
-        scaled[m] = baseline + a * (real - baseline)
-    scaled.requires_grad_(True)
-    kwargs = {k: v.repeat(steps, 1) for k, v in enc.items() if k != "input_ids"}
-    out = model(inputs_embeds=scaled, **kwargs).logits[:, target_class].sum()
-    grad, = torch.autograd.grad(out, scaled)
-    # (x - b) is identical across the stacked steps, so one copy suffices.
-    ig = ((real - baseline)[0] * grad.mean(dim=0)).detach().float().cpu().numpy()
-    return np.abs(ig).sum(axis=-1)          # (n_tokens,) L1 over the hidden dim
+    embeddings = model.bert.embeddings
+    captured: dict = {}
+    replace: dict = {"t": None}
+
+    def hook(_mod, _inp, out):
+        if replace["t"] is None:
+            captured["out"] = out.detach()
+            return out
+        return replace["t"]
+
+    handle = embeddings.register_forward_hook(hook)
+    try:
+        with torch.no_grad():
+            model(**enc)                        # one pass to capture the real embedding
+        real = captured["out"]
+        baseline = torch.zeros_like(real)
+        grads = torch.zeros_like(real)
+        for m in range(steps):
+            a = (m + 0.5) / steps
+            leaf = (baseline + a * (real - baseline)).detach().requires_grad_(True)
+            replace["t"] = leaf
+            out = model(**enc).logits[:, target_class].sum()
+            g, = torch.autograd.grad(out, leaf)
+            grads += g
+            replace["t"] = None
+    finally:
+        handle.remove()
+    ig = ((real - baseline)[0] * (grads / steps)[0]).detach().float().cpu().numpy()
+    return np.abs(ig).sum(axis=-1)              # (n_tokens,) L1 over the hidden dim
 
 
 def main() -> int:

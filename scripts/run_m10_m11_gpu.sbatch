@@ -60,16 +60,26 @@ python scripts/codon_position_probe.py --model-path "$CON" \
   --out results/codon_position_probe_contrastive.json
 
 echo "=== M10c: integrated gradients, baseline ==="
-python scripts/codon_position_probe.py --model-path "$BASE" \
-  --data-dir data/frozen/card_amr_binary_v1 --split test \
-  --n-genes 60 --ig-genes 150 --ig-steps 16 --subs-per-cell 1 \
-  --out results/codon_position_ig_baseline.json
+# Non-fatal. IG needs a backward pass through DNABERT-2's custom attention, which has
+# already cost two jobs (first the inputs_embeds plumbing bug, then whatever this is); the
+# substitution probe above and the UMAP below do not depend on it and must not be lost
+# with it. Failure is recorded, not hidden: see results/codon_position_ig_*.status.
+run_ig() {
+  local label=$1 model=$2 out=$3
+  if python scripts/codon_position_probe.py --model-path "$model" \
+       --data-dir data/frozen/card_amr_binary_v1 --split test \
+       --n-genes 60 --ig-genes 40 --ig-steps 16 --subs-per-cell 1 \
+       --out "$out"; then
+    echo ok > "${out%.json}.status"
+  else
+    echo FAILED > "${out%.json}.status"
+    echo "WARNING: integrated gradients failed for $label; substitution probe unaffected" >&2
+  fi
+}
+run_ig baseline "$BASE" results/codon_position_ig_baseline.json
 
 echo "=== M10d: integrated gradients, contrastive arm ==="
-python scripts/codon_position_probe.py --model-path "$CON" \
-  --data-dir data/frozen/card_amr_binary_v1 --split test \
-  --n-genes 60 --ig-genes 150 --ig-steps 16 --subs-per-cell 1 \
-  --out results/codon_position_ig_contrastive.json
+run_ig contrastive "$CON" results/codon_position_ig_contrastive.json
 
 echo "=== M11: UMAP before/after ==="
 python scripts/embedding_maps.py \
