@@ -20,6 +20,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eval_robustness import cluster_bootstrap, generate_variants  # noqa: E402
 from variants import (  # noqa: E402
+    CODON_TABLE,
     SYNONYMS,
     STOPS,
     codons,
@@ -247,6 +248,50 @@ def main() -> int:
           f"({loss_collapse:.2f} vs {loss_good:.2f})",
           loss_collapse > loss_good + 1.0)
     check("a good embedding is close to zero loss", loss_good < 0.5)
+
+    print("\ncodon-position probe and case-study helpers")
+    from case_study_single_edit import is_transition, synonymous_options
+    from codon_position_probe import classify, eligible_substitutions
+    # An inverted transition predicate returns the complement and looks like a result.
+    check("A>G and C>T are transitions",
+          is_transition("A", "G") and is_transition("G", "A")
+          and is_transition("C", "T") and is_transition("T", "C"))
+    check("purine<->pyrimidine changes are NOT transitions",
+          not is_transition("A", "C") and not is_transition("A", "T")
+          and not is_transition("G", "C") and not is_transition("G", "T"))
+    check("classify separates synonymous / missense / nonsense",
+          classify("TTT", "TTC") == "syn"
+          and classify("TTT", "CTT") == "missense"
+          and classify("TAT", "TAA") == "nonsense")
+    # Structural facts about the standard code that the probe's design depends on. If
+    # any of these ever changes, the probe's cells mean something different.
+    gene = ("ATG" + "".join(SENSE_CODONS[i % len(SENSE_CODONS)]
+                            for i in range(120)) + "TAA")
+    check("probe fixture is a valid CDS", is_valid_cds(gene))
+    el = eligible_substitutions(gene)
+
+    def _variant_at(seq, ci, mut):
+        c = codons(seq); c[ci] = mut; return "".join(c)
+
+    # This check was first written as `all(... for _ in [0])`, which iterates once over a
+    # constant and passes no matter what the code does. Assert on the real objects.
+    n_sub = sum(len(v) for v in el.values())
+    check("every enumerated substitution changes exactly one nucleotide and no length",
+          all(sum(a != b for a, b in zip(_variant_at(gene, ci, mut), gene)) == 1
+              and len(_variant_at(gene, ci, mut)) == len(gene)
+              for opts in el.values() for ci, mut in opts))
+    check("the substitution fixture is non-trivial", n_sub > 1000)
+    check("no position-2 substitution can be synonymous in the standard code",
+          sum(len(v) for (q, cls), v in el.items() if q == 1 and cls == "syn") == 0)
+    check("position 3 dominates the synonymous options",
+          sum(len(v) for (q, cls), v in el.items() if q == 2 and cls == "syn")
+          > sum(len(v) for (q, cls), v in el.items() if q == 0 and cls == "syn"))
+    opts = synonymous_options(gene)
+    check("case-study options are all protein-identical single-nt edits",
+          all(CODON_TABLE[o["from_codon"]] == CODON_TABLE[o["to_codon"]]
+              and o["from_codon"] != o["to_codon"] for o in opts) and len(opts) > 0)
+    check("case-study options never touch the start or terminal codon",
+          all(1 <= o["codon_index"] < len(codons(gene)) - 1 for o in opts))
 
     print("\nflip-distance helpers")
     from flip_distance import apply_edit, candidate_edits
