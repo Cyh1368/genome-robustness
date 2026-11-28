@@ -7,7 +7,7 @@ does not.  This script verifies both on real CARD sequences before any model is
 run.
 
 Usage:
-    python scripts/test_variants.py data/processed/test.csv
+    python scripts/test_variants.py data/frozen/card_amr_binary_v1/test.csv
 """
 from __future__ import annotations
 
@@ -98,4 +98,8 @@ def main(path: str, n_test: int = 500, p: float = 0.3, seed: int = 0) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "data/processed/test.csv")
+    # Default to the frozen canonical split. This used to point at
+    # "data/processed/test.csv", which predates the M2.5 freeze and no longer
+    # exists, so the documented one-line reproduce command failed out of the box.
+    default = "data/frozen/card_amr_binary_v1/test.csv"
+    main(sys.argv[1] if len(sys.argv) > 1 else default)
