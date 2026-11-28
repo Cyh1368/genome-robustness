@@ -115,6 +115,35 @@ per nucleotide and needs `model_max_length 2048`. Measured, it is a k-mer tokeni
 0.171 tokens/nt, so 512 truncates nothing (`results/NT_V2_TOKENIZER_FACTS.txt`). See
 `M7_NT_BASELINE_REPORT.md`.
 
+## Extensions beyond M7 (M8-M13)
+
+M1-M7 cover the proposal's numbered milestones. These six cover the analyses the
+proposal's *Expected results / Ablations* paragraphs ask for and that M1-M7 left undone.
+All are in flight; the numbers below are filled in as jobs finish, and nothing here is
+cited until it exists in `results/`.
+
+| ID | Question | Scripts | Status |
+|----|----------|---------|--------|
+| M8 | Everything published comes from one training seed. The corrected baseline `MFR - SFR` spans [-0.045, +0.028], so "not detected" is not yet "absent". The proposal specifies three seeds. | `run_seed_replicates.sh` | running |
+| M9 | Does the destructive (missense) negative block do the work, or would any contrastive negative serve? | `train_contrastive.py --no_destructive_negatives` | running |
+| M10 | Does the model weight codon positions 1-2 more than position 3, as the proposal predicts? | `codon_position_probe.py` | running |
+| M11 | UMAP of genes with their synonymous and destructive variants, before and after. | `embedding_maps.py` | running |
+| M12 | Which codon is behind a single-edit flip, and does the intervention rescue those genes? | `case_study_single_edit.py` | running |
+| M13 | Dose-response of the intervention in lambda and in training-time p, measured on test rather than dev. | `run_hyperparameter_dose.sh` | running |
+
+Two things M10 established from the enumeration alone, before any model ran, both of
+which constrain what the proposal's own framing can support:
+
+- **`pos2_syn` does not exist.** No amino acid has two codons differing only at position 2,
+  so "sensitivity to a harmless edit at codon position 2" is not a measurable quantity. The
+  proposal's "first two positions versus the third" test is only partly well-posed: the
+  fully specified comparison is missense across all three positions, and synonymous can
+  only be compared between positions 1 and 3.
+- **The synonymous options are 95.7% position 3** (4.3% position 1, 0% position 2, over 50
+  frozen-test genes). Any "flipping edits sit at position 3" result must be read as an
+  enrichment against that background, which is why M10 and M12 emit enrichment ratios
+  rather than raw fractions.
+
 ## Environment
 
 Rebuild from a bare clone: see `REPRODUCE.md`. Load-bearing pins in

@@ -11,6 +11,7 @@ Usage:
 """
 from __future__ import annotations
 
+import json
 import random
 import sys
 from pathlib import Path
@@ -18,6 +19,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+REPO = Path(__file__).resolve().parent.parent
 from eval_robustness import cluster_bootstrap, generate_variants  # noqa: E402
 from variants import (  # noqa: E402
     CODON_TABLE,
@@ -292,6 +294,31 @@ def main() -> int:
               and o["from_codon"] != o["to_codon"] for o in opts) and len(opts) > 0)
     check("case-study options never touch the start or terminal codon",
           all(1 <= o["codon_index"] < len(codons(gene)) - 1 for o in opts))
+
+    print("\naggregator grouping (regression)")
+    # aggregate_seeds.py first built its row->group map with `enumerate(dict)`, which
+    # yields the dict's KEYS. The map became row -> row-index-string, every row became
+    # its own cluster, and the ARO-clustered bootstrap silently degraded to the row-wise
+    # one this project rejects: 1863 clusters instead of 925, CI [+0.061, +0.083] instead
+    # of the published [+0.041, +0.110]. The point estimate was IDENTICAL, so the usual
+    # "does it reproduce the known number" check passed. Pinned against the artifact that
+    # published it.
+    rb = REPO / "results/robustness_baseline_fixed_test.json"
+    cmp_path = REPO / "results/arm_comparison_fixed.json"
+    if rb.exists() and cmp_path.exists():
+        doc = json.loads(rb.read_text())
+        pub = json.loads(cmp_path.read_text())
+        want = pub["arms"]["contrastive"]["mfr_minus_sfr_p0.3"]["n_clusters"]
+        good = {int(k): v for k, v in doc["per_row_groups"].items()}
+        bad = {i: g for i, g in enumerate(doc["per_row_groups"])}
+        check("correct grouping reproduces the published cluster count",
+              len(set(good.values())) == want, )
+        check("the enumerate() construction really does inflate it",
+              len(set(bad.values())) > want)
+        check("correct grouping is coarser than one-cluster-per-row",
+              len(set(good.values())) < len(good))
+    else:
+        print("  SKIP  results/ artifacts absent; grouping test needs them")
 
     print("\nflip-distance helpers")
     from flip_distance import apply_edit, candidate_edits
