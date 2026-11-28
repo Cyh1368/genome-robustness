@@ -454,12 +454,73 @@ def main() -> int:
                     "n_variants": len(vs), "flip_rate": rate,
                     "half_width_1_96se": 1.96 * float(np.sqrt(
                         rate * (1 - rate) / len(vs))),
-                    "n_genes": len(anchor_m[key]),
+                    # Distinct anchors, not entries: with multi_per_cell>1 there are
+                    # several variants per gene and reporting len(anchor_m[key]) here would
+                    # print the variant count under a name that says genes.
+                    "n_genes": len(set(anchor_m[key])),
                     "genes_infeasible_for_this_cell": infeasible[key],
                     "edits_per_variant": n_edits,
                 }
                 print(f"  {name:<16} flip {rate:.4f} "
                       f"+-{multi[name]['half_width_1_96se']:.4f}  n={len(vs)}")
+
+        # ---- paired cell-vs-cell tests ----
+        # Non-overlapping intervals are suggestive, not a test, and this project has been
+        # burned often enough that "the bars did not overlap" is not going into a report.
+        # Cells were built in a fixed order inside the per-gene loop, so variant i of one
+        # cell and variant i of another are the same gene and the same replicate; the
+        # comparison is therefore paired, and clustered by gene so a gene contributing four
+        # correlated variants does not count four times towards its own confidence.
+        def _flips(key):
+            vs = cells_m[key]
+            pr, _ = encode_batch(model, tokenizer, vs, device, args.max_length,
+                                 args.batch_size)
+            anc = anchor_m[key]
+            base = np.array([anchor_pred_m[a] for a in anc])
+            return (pr != base).astype(float), anc
+
+        # cells_m is keyed by (codon_index, class) tuples; the display names are only for
+        # output. The first version of this block looked cells_m up by display name, so every
+        # `a_key not in cells_m` test fired, the loop did nothing, and it still wrote an empty
+        # _paired key that looked like a completed analysis.
+        name_to_key = {"pos1_syn": (0, "syn"), "pos2_syn": (1, "syn"),
+                       "pos3_syn": (2, "syn"), "pos1_missense": (0, "missense"),
+                       "pos2_missense": (1, "missense"),
+                       "pos3_missense": (2, "missense")}
+        pairs = [("pos1_syn", "pos3_syn"), ("pos1_syn", "pos1_missense"),
+                 ("pos3_syn", "pos3_missense"), ("pos1_missense", "pos2_missense"),
+                 ("pos1_missense", "pos3_missense")]
+        cache: dict = {}
+        paired: dict = {}
+        rngb = np.random.default_rng(args.seed)
+        for a_name, b_name in pairs:
+            a_key, b_key = name_to_key[a_name], name_to_key[b_name]
+            if a_key not in cells_m or b_key not in cells_m:
+                continue
+            fa = cache.setdefault(a_key, _flips(a_key))
+            fb = cache.setdefault(b_key, _flips(b_key))
+            if len(fa[0]) != len(fb[0]) or fa[1] != fb[1]:
+                continue          # alignment assumption violated; refuse rather than guess
+            by_gene: dict[str, list[int]] = defaultdict(list)
+            for idx, g in enumerate(fa[1]):
+                by_gene[g].append(idx)
+            gkeys = np.array(sorted(by_gene))
+            delta = fa[0] - fb[0]
+            gpos = {g: np.array(v) for g, v in by_gene.items()}
+            obs = float(delta.mean())
+            samp = np.empty(2000)
+            for r in range(2000):
+                chosen = gkeys[rngb.integers(0, len(gkeys), len(gkeys))]
+                samp[r] = delta[np.concatenate([gpos[g] for g in chosen])].mean()
+            paired[f"{a_name}_minus_{b_name}"] = {
+                "diff": obs, "lo95": float(np.percentile(samp, 2.5)),
+                "hi95": float(np.percentile(samp, 97.5)),
+                "n": int(len(delta)), "n_clusters": int(len(gkeys)),
+            }
+            print(f"  paired {a_name} - {b_name}: {obs:+.4f} "
+                  f"[{paired[f'{a_name}_minus_{b_name}']['lo95']:+.4f}, "
+                  f"{paired[f'{a_name}_minus_{b_name}']['hi95']:+.4f}]")
+        multi["_paired"] = paired
 
     # ---------------- 3. integrated gradients ----------------
     ig_summary: dict = {}

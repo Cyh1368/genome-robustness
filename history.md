@@ -237,3 +237,93 @@ common shape: the test confirmed the *label* on a quantity rather than the *clai
 it. And note the specific irony — M3 was written to criticise the proposal for comparing
 a 1-nucleotide frameshift against a 98-nucleotide recoding, and shipped its own control
 with a 2x mismatch while doing so.
+
+## M8–M13: seed replicates, ablations, and four more defects
+
+The proposal's remaining analyses, plus the defects that surfaced while building them.
+Nothing here retracts a published number; two things change how published numbers should
+be *read*, and those are recorded in `readme.md` and the milestone reports.
+
+### What changed how earlier results should be read
+
+**The baseline's SFR is seed-dependent, and 0.0758 was the low end.** Across seeds 42 / 7 /
+13 the baseline gives SFR 0.0758 / 0.1135 / 0.1251. Every report quoting 0.0758 is quoting the
+least fragile of three models. The qualitative claim is understated, not overstated, but the
+number should not be quoted as typical.
+
+**Flip-within-budget does not replicate.** 0/3 seeds, signs disagree. Contrastive training
+halves the flip rate of *random* silent variants and leaves the *targeted* greedy search exactly
+as effective. The proposal's framing anticipated neither split, and M5 did not report it because
+M5 had one seed.
+
+### Four defects found
+
+**DNABERT-2 is a k-mer tokenizer.** 0.2123 tokens/nt, 4096-entry variable-length BPE, same for
+base and fine-tuned. `ATGGCTTTTAAG` → `['ATG','GCTTTTAA','G']`. I had assumed per-nucleotide and
+written an alignment gate on that assumption; the gate fired, and its own check was wrong too
+(it decoded single tokens looking for one-base strings, found none, reported 0.000 tokens/nt,
+and blocked a measurement that needed no gating at all). Before correcting anything I checked
+whether any *published* claim depended on the assumption — none did, and M2/M3 already described
+the 6-mer truncation qualitatively. What the finding does establish is that the proposal's
+integrated-gradients request cannot answer its question: 95.5% of attributed nucleotides sit in a
+token crossing a codon boundary.
+
+**DNABERT-2 accepts `inputs_embeds` and then drops it.** `BERTModel.forward` validates the
+kwarg, then calls `self.embeddings(input_ids, token_type_ids, position_ids)` without it. The
+embedding module sees `input_ids=None` and raises *"Must specify either input_ids or
+input_embeds!"* — which also misnames the parameter, so the error points away from the defect.
+Two failed jobs to find. Worked around with a forward hook that swaps the embedding module's
+output while the model runs its completely normal path, patching no model code.
+
+**A `weight_decay` difference between the two training scripts.** I wrote that no recipe
+confound existed after checking learning rate, epochs, batch size, gradient accumulation and
+warmup. Wrong: `ContrastiveTrainingArguments` defaults `weight_decay=0.01` and `train.py` leaves
+it at the transformers default 0.0. Neither command line mentions it, so **a diff of the two
+launch scripts cannot show it** — I checked the visible surface and concluded there was nothing
+underneath. Matched arms bound it: real for the CE-only reference's absolute fragility, no effect
+on the intervention. The symptom had already appeared as a λ=0 arm that was *more* fragile than
+the baseline it was meant to reproduce.
+
+**`aggregate_seeds.py` inflated its own confidence intervals.** Built its row→group map with
+`{int(i): g for i, g in enumerate(doc["per_row_groups"])}`. `enumerate` over a dict yields its
+**keys**, so `g` was the row-index string, every row became its own cluster, and the
+ARO-clustered bootstrap degraded to the row-wise one this project explicitly rejects: 1863
+clusters instead of 925, CI [+0.061, +0.083] against the published [+0.041, +0.110]. **The point
+estimate was identical to the published +0.0718**, so the standard defence — does it reproduce
+the number you already trust — passed cleanly while the interval, which is the entire content of
+the claim, was 2.8x too narrow. Caught only by comparing `n_clusters` against the artifact that
+published the number. I then made the *same* `enumerate` mistake again in a throwaway analysis
+script the same day, which is the argument for pinning it in the test suite rather than in
+attention.
+
+### Smaller ones, all caught before results were reported
+
+- `is_transition` returned `(a in PURINES) != (b in PURINES)` — a transversion predicate.
+  `A>G` returned `False`. Caught by a three-case sanity print in a throwaway script.
+- A test written as `all(... for _ in [0])`: iterates once over a constant, passes whatever the
+  code does. The fourth instance of this shape in the project.
+- `--multi-per-cell` was accepted and silently ignored, so the intended replication never
+  happened and the first multi-edit probe ran at 288 variants per cell with intervals as wide as
+  its effects.
+- A paired-comparison loop looked cells up by display name in a tuple-keyed dict, did nothing,
+  and still wrote an empty `_paired` key that looked like a completed analysis.
+- `genes` holds `(row, seq)` tuples; `zip(genes, pos)` unpacked as `(s, pv)` bound `s` to the
+  whole tuple, which reached the tokenizer as a non-string.
+- `load_rows` returns three values, not two, and `embedding_maps.py` assumed two. Caught by
+  checking the signature instead of remembering it.
+- `n_genes` in the probe output counted variants, not genes.
+
+### The pattern, restated because it kept paying
+
+Seven corrections, and the same shape every time: **a check that confirms the label on a
+quantity rather than the claim about it.** "The control is size-matched" checked a name instead
+of a nucleotide count. "Last layer" checked a phrase instead of a return type. "Missense
+control" checked a function name instead of a stop-codon count. The aggregator reproduced a
+known point estimate while its interval was wrong by 2.8x. A test that passes for the wrong
+reason is worse than no test, because it retires the suspicion.
+
+The defensive habits that actually caught things, in order of yield: comparing an independently
+computed value of the same quantity (18x apart, and 2.8x apart); asserting on a structural
+property rather than a value (exact nucleotide parity, zero stop codons, cluster count against a
+published artifact); and running a small sanity case whose answer I could compute by hand
+(`is_transition`, the k-mer mapping, the impossible `pos2_syn` cell).

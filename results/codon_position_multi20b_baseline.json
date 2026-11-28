@@ -1,0 +1,160 @@
+{
+  "model_path": "/nfs/roberts/project/cpsc4710/cpsc4710_ch2499/genome-robustness/outputs/card_amr_binary_dnabert2",
+  "data_dir": "data/frozen/card_amr_binary_v1",
+  "split": "test",
+  "seed": 0,
+  "timestamp_utc": "2026-11-28T21:42:25+00:00",
+  "tokenizer_geometry": {
+    "n_covered": 813,
+    "seq_len": 813,
+    "tokens_per_nt": 0.21525215252152521,
+    "truncated": false,
+    "roundtrip_exact": true
+  },
+  "n_genes_probe": 1,
+  "subs_per_cell": 1,
+  "positional_substitution_probe": {
+    "pos1_syn": {
+      "n_variants": 1,
+      "eligible_substitutions_in_sampled_genes": 34,
+      "flip_rate": 0.0,
+      "half_width_1_96se": 0.0
+    },
+    "pos1_missense": {
+      "n_variants": 1,
+      "eligible_substitutions_in_sampled_genes": 787,
+      "flip_rate": 0.0,
+      "half_width_1_96se": 0.0
+    },
+    "pos1_nonsense": {
+      "n_variants": 1,
+      "eligible_substitutions_in_sampled_genes": 49,
+      "flip_rate": 0.0,
+      "half_width_1_96se": 0.0
+    },
+    "pos2_syn": {
+      "n_variants": 0,
+      "eligible_substitutions_in_sampled_genes": 0,
+      "flip_rate": null,
+      "half_width_1_96se": null,
+      "note": "no such substitution exists in the standard genetic code"
+    },
+    "pos2_missense": {
+      "n_variants": 1,
+      "eligible_substitutions_in_sampled_genes": 844,
+      "flip_rate": 0.0,
+      "half_width_1_96se": 0.0
+    },
+    "pos2_nonsense": {
+      "n_variants": 1,
+      "eligible_substitutions_in_sampled_genes": 26,
+      "flip_rate": 0.0,
+      "half_width_1_96se": 0.0
+    },
+    "pos3_syn": {
+      "n_variants": 1,
+      "eligible_substitutions_in_sampled_genes": 617,
+      "flip_rate": 0.0,
+      "half_width_1_96se": 0.0
+    },
+    "pos3_missense": {
+      "n_variants": 1,
+      "eligible_substitutions_in_sampled_genes": 237,
+      "flip_rate": 0.0,
+      "half_width_1_96se": 0.0
+    },
+    "pos3_nonsense": {
+      "n_variants": 1,
+      "eligible_substitutions_in_sampled_genes": 16,
+      "flip_rate": 0.0,
+      "half_width_1_96se": 0.0
+    }
+  },
+  "positional_multi_edit_probe": {
+    "pos1_syn": {
+      "n_variants": 5384,
+      "flip_rate": 0.026188707280832096,
+      "half_width_1_96se": 0.004265775344123851,
+      "n_genes": 1344,
+      "genes_infeasible_for_this_cell": 517,
+      "edits_per_variant": 20
+    },
+    "pos1_missense": {
+      "n_variants": 5384,
+      "flip_rate": 0.009286775631500743,
+      "half_width_1_96se": 0.0025621821566004627,
+      "n_genes": 1344,
+      "genes_infeasible_for_this_cell": 0,
+      "edits_per_variant": 20
+    },
+    "pos2_syn": {
+      "n_variants": 0,
+      "flip_rate": null,
+      "note": "impossible in the standard genetic code"
+    },
+    "pos2_missense": {
+      "n_variants": 5384,
+      "flip_rate": 0.009472511144130757,
+      "half_width_1_96se": 0.002587434558576311,
+      "n_genes": 1344,
+      "genes_infeasible_for_this_cell": 0,
+      "edits_per_variant": 20
+    },
+    "pos3_syn": {
+      "n_variants": 5384,
+      "flip_rate": 0.007986627043090638,
+      "half_width_1_96se": 0.002377628573486314,
+      "n_genes": 1344,
+      "genes_infeasible_for_this_cell": 0,
+      "edits_per_variant": 20
+    },
+    "pos3_missense": {
+      "n_variants": 5384,
+      "flip_rate": 0.010215453194650817,
+      "half_width_1_96se": 0.0026859795351788485,
+      "n_genes": 1344,
+      "genes_infeasible_for_this_cell": 8,
+      "edits_per_variant": 20
+    },
+    "_paired": {
+      "pos1_syn_minus_pos3_syn": {
+        "diff": 0.018202080237741457,
+        "lo95": 0.011663318452380953,
+        "hi95": 0.02555745418524021,
+        "n": 5384,
+        "n_clusters": 1344
+      },
+      "pos1_syn_minus_pos1_missense": {
+        "diff": 0.01690193164933135,
+        "lo95": 0.009472159789859833,
+        "hi95": 0.024517999761197194,
+        "n": 5384,
+        "n_clusters": 1344
+      },
+      "pos3_syn_minus_pos3_missense": {
+        "diff": -0.002228826151560178,
+        "lo95": -0.005934938558471965,
+        "hi95": 0.0013065682870370126,
+        "n": 5384,
+        "n_clusters": 1344
+      },
+      "pos1_missense_minus_pos2_missense": {
+        "diff": -0.00018573551263001485,
+        "lo95": -0.003698361823361823,
+        "hi95": 0.0033526024003814933,
+        "n": 5384,
+        "n_clusters": 1344
+      },
+      "pos1_missense_minus_pos3_missense": {
+        "diff": -0.0009286775631500742,
+        "lo95": -0.004271916790490341,
+        "hi95": 0.002228826151560178,
+        "n": 5384,
+        "n_clusters": 1344
+      }
+    }
+  },
+  "integrated_gradients": {},
+  "interpretation_guard": "Compare pos1/pos2/pos3 only WITHIN syn or WITHIN missense. Every cell changes exactly one nucleotide, so size is controlled; protein consequence is not, across classes.",
+  "well_posedness": "The proposal asks whether the model weights codon positions 1-2 more than 3 because 1-2 are 'more important for determination'. That framing conflates two things the genetic code makes inseparable at position 2: every position-2 substitution is non-synonymous, so pos2_syn does not exist and 'sensitivity to a harmless edit at position 2' is not a measurable quantity. The fully specified comparison is missense across all three positions; syn can only be compared between positions 1 and 3."
+}

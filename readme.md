@@ -18,10 +18,11 @@ sequences.
 
 ## Status
 
-Milestones M1–M7 are complete. Each has its own report at the repository root with
-method, findings, deviations from the proposal, and whether the expected result
-appeared — start at [MILESTONES.md](MILESTONES.md). Commands, timings and the
-load-bearing environment pins are in [REPRODUCE.md](REPRODUCE.md).
+Milestones M1–M7 (the proposal's numbered milestones) and M8–M13 (its expected-results and
+ablation analyses) are complete. Each has its own report at the repository root with method,
+findings, deviations from the proposal, and whether the expected result appeared — start at
+[MILESTONES.md](MILESTONES.md). Commands, timings and the load-bearing environment pins are in
+[REPRODUCE.md](REPRODUCE.md).
 
 | Milestone | What | Report |
 | --- | --- | --- |
@@ -33,6 +34,12 @@ load-bearing environment pins are in [REPRODUCE.md](REPRODUCE.md).
 | M5 | Contrastive fine-tuning (InfoNCE + CE) | `M5_CONTRASTIVE_REPORT.md` |
 | M6 | Hard-positive mining | `M6_HARD_POSITIVES_REPORT.md` |
 | M7 | Nucleotide Transformer v2 second backbone | `M7_NT_BASELINE_REPORT.md` |
+| M8 | Three-seed replicates of every headline | `M8_SEED_REPLICATES_REPORT.md` |
+| M9 | Destructive-negative ablation | `M9_ABLATION_REPORT.md` |
+| M10 | Codon-position sensitivity + integrated gradients | `M10_CODON_POSITION_REPORT.md` |
+| M11 | UMAP of genes with their variants, before/after | `M11_EMBEDDING_MAPS_REPORT.md` |
+| M12 | Case study: the codon behind a single-edit flip | `M12_CASE_STUDY_REPORT.md` |
+| M13 | λ and edit-rate dose-response on test metrics | `M13_HYPERPARAMETER_REPORT.md` |
 
 ## What was found
 
@@ -85,9 +92,53 @@ broken control. Corrected MFR is 0.0832 vs 0.0597, so the models agree closely o
 synonymous sensitivity and differ on response to edit magnitude. Both agree that
 neither distinguishes protein-changing from protein-preserving edits at matched size.
 
+## What the extensions added (M8–M13)
+
+**The two headline claims replicate across three seeds; the worst-case one does not.**
+`MFR − SFR` moves positively in 3/3 seeds with each interval excluding zero (+0.0718,
++0.0897, +0.1276), and the SFR reduction likewise 3/3. **Flip-within-budget replicates in 0/3
+and the signs disagree**: contrastive training makes random silent mutations unlikely to change
+the answer and leaves targeted adversarial search exactly as effective. Also, the baseline's
+own SFR is 0.0758 / 0.1135 / 0.1251 across seeds — **the 0.0758 quoted throughout this readme is
+the least fragile of three**, and the qualitative claim is if anything understated.
+
+**The discrimination comes specifically from protein-changing negatives.** Remove them and SFR
+(0.0304) and macro-F1 (0.9699) become the best in the project — and `MFR − SFR` is +0.0115
+[−0.0044, +0.0534], paired against the published arm −0.0442 [−0.0638, −0.0292]. Without those
+negatives the model just stops flipping: SFR, CFR *and* MFR all fall. Had the project reported
+the metric the proposal named, it would have crowned the ablated arm.
+
+**The baseline embedding has no synonymous/missense geometry at all.** Anchor→synonymous 2.134
+vs anchor→missense 2.034, ratio 0.953, and for **58.7% of genes the protein-changing copy is the
+nearer one**. Contrastive training takes the ratio to 2.343 and the wrong-order fraction to
+0.040. There was nothing to sharpen; the distinction is induced.
+
+**The fragile genes are porous, not balanced, and nothing about their flipping edits is
+special.** The 20 genes that flip on one synonymous edit average ~109 flipping single edits
+each — 17.2% of every synonymous single-nucleotide change available to them — and against the
+background of all eligible edits the enrichment is ×1.00 on codon position, ×0.98 on
+transitions, ×1.00 on gene position, +0.002 on local GC. There is no codon-level mechanism to
+find. The intervention moves these genes rightward (20/20 at one edit → 1/20) but only 4/20
+past the search budget.
+
+**There is a codon-position effect and it is not the predicted one.** Among protein-changing
+edits, position makes no difference (all pairwise comparisons null in all four runs). The only
+positional effect is within synonymous edits, where position 1 flips ~3× more than position 3 —
+and at position 1 a *protein-identical* edit is more disruptive than a *protein-changing* one,
+the reverse of what understanding the genetic code would produce. Contrastive training changes
+positional sensitivity not at all. The integrated-gradients analysis the proposal requested
+cannot address this: DNABERT-2 is a k-mer tokenizer and 95.5% of attributed nucleotides sit in a
+token crossing a codon boundary.
+
+**The published hyperparameters are not optimal.** Training-time p=0.2 beats the published
+p=0.5 on the primary metric by +0.0557 [+0.0367, +0.0900] paired. Selection used dev loss,
+which is nearly blind to `MFR − SFR` — the sweep never measured the thing the method exists to
+improve. Reported as a selection failure rather than quietly re-selected post hoc.
+
 ## Corrections that changed published numbers
 
-Four, all invisible to the code that produced them, all in `history.md`:
+Seven, all invisible to the code that produced them, all in `history.md` and
+described with their recurring shape in `MILESTONES.md`:
 
 1. `list(set(controls))` made dataset membership depend on CPython's randomised string
    hash. A 1.0-point difference in a published macro-F1 was entirely this.
@@ -97,16 +148,37 @@ Four, all invisible to the code that produced them, all in `history.md`:
    reversed a reported M3 finding (the ratio was 1.34, not 0.979) and set back M5's
    success bar, which had been placed at a value the uncorrected baseline already
    exceeded.
-3. Nucleotide Transformer v2 was assumed to tokenise one token per nucleotide and need
-   `model_max_length 2048`. Measured, it is a k-mer tokenizer at 0.171 tokens/nt and
-   512 truncates nothing.
+3. `missense_recode` put a premature stop into 95.1% of its copies at 2.08x the edit size,
+   because `SYNONYMS` includes the `'*'` key. The MFR four reports quoted as genetic-code
+   sensitivity was mostly stop codons and edit size. Full account:
+   [`INVALIDATION_missense_recode.md`](INVALIDATION_missense_recode.md).
+4. **DNABERT-2 is a k-mer tokenizer**, 0.2123 tokens/nt, not per-nucleotide. No published claim
+   needed retracting — checked first — but it makes the proposal's IG request unable to answer
+   its question, and it pins what M2/M3 described qualitatively: 6 of 1863 test genes exceed
+   512 tokens and are truncated. Nucleotide Transformer v2 separately turned out to be k-mer at
+   0.171 tokens/nt, so the planned `model_max_length 2048` was unnecessary.
+5. A **`weight_decay` difference between the two training scripts** — 0.01 from a dataclass
+   default in one, 0.0 from the transformers default in the other, mentioned on neither command
+   line, so a diff of the launch scripts cannot show it. Real for the CE-only reference's
+   absolute fragility; it does not touch the intervention's effect.
+6. **`is_transition` was inverted** — it computed transversions. Well-formed, returned a
+   plausible boolean, fed a reported table, and would have reported the complement as a finding.
+7. **`aggregate_seeds.py` silently inflated confidence intervals** by building its row→group map
+   with `enumerate(dict)`, which yields keys: 1863 clusters instead of 925, CI 2.8x too narrow,
+   and an **identical point estimate**, so the usual "does it reproduce the known number"
+   defence passed while the interval — the entire content of the claim — was wrong.
 
 An earlier version of this readme stated the buggy 0.979 ratio as the M3 headline.
 
 ## Out of scope for now
 
-MEGARes multi-class, the proposal's four-model × two-dataset × three-seed grid, seed
-replicates, the UMAP / integrated-gradients analyses, and the codon-bias probe. Seed
-replicates are the most consequential omission: several results here rest on single
-runs whose confidence intervals are wide enough that the honest verdict is "not
-detected" rather than "no effect".
+MEGARes multi-class, and the proposal's four-model × two-dataset grid. The codon-bias probe —
+checking that contrastive training does not destroy codon-usage signal — was not built, and
+M10 now gives it a reason to matter: the one positional effect found is most plausibly
+distributional, which is a claim about codon usage that was not tested.
+
+Among the proposal's own asks, the remaining gaps are: replicating M9 and M13 across seeds (both
+single-seed, and M13's p=0.2 result is the one that would change what someone should run);
+temperature, fixed at τ=0.1 everywhere and never varied on test; selecting on dev `MFR − SFR`
+rather than dev loss; and a grouped split by ARO family, since the current split lets
+near-identical alleles straddle train and test.

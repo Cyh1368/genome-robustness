@@ -440,3 +440,59 @@ own setup instead of copying a working one:
 * `srun --overlap` inside a job that set `--mem=` dies with "SLURM_MEM_PER_CPU,
   SLURM_MEM_PER_GPU and SLURM_MEM_PER_NODE are mutually exclusive". Just run python
   directly; the job is already inside its allocation.
+
+## Milestones M8–M13 — replicates, ablations, positional probes
+
+```sh
+# M8  three-seed replicates: 6 trainings + 12 evals, then aggregate
+sh scripts/run_seed_replicates.sh 7 13
+python scripts/aggregate_seeds.py \
+  --baseline 42=results/robustness_baseline_fixed_test.json \
+  --baseline 7=results/robustness_baseline_s7_test.json \
+  --baseline 13=results/robustness_baseline_s13_test.json \
+  --arm contrastive:42=... --arm contrastive:7=... --arm contrastive:13=... \
+  --arm hard:42=... --arm hard:7=... --arm hard:13=... \
+  --baseline-flip 42=results/flip_distance_dnabert2_card_test.json ... \
+  --reps 2000 --out results/seed_replicates.json
+
+# M9  destructive-negative ablation
+NO_DESTRUCTIVE_NEGATIVES=1 sbatch scripts/run_card_contrastive.sbatch
+python scripts/compare_arms.py \
+  --baseline results/robustness_contrastive_fixed_test.json \
+  --arm nodestructive=results/robustness_nodestructive_test.json \
+  --out results/ablation_vs_contrastive.json
+
+# M10 / M11  positional probes, integrated gradients, UMAP
+sbatch scripts/run_m10_m11_gpu.sbatch        # single-edit probe + IG
+sbatch scripts/run_m10c_power.sbatch         # multi-edit probe + paired tests
+sbatch scripts/run_m10b_multi_m11.sbatch     # multi-edit + UMAP figure
+
+# M12  case study (GPU search, then CPU-only reporting)
+sbatch scripts/run_m12_case_study.sbatch
+python scripts/report_case_study.py \
+  --flip baseline=results/flip_distance_dnabert2_card_test.json \
+  --flip contrastive=results/flip_distance_contrastive_fixed.json \
+  --flip hard=results/flip_distance_hard_fixed.json
+
+# M13  lambda / edit-rate dose-response, plus weight-decay-matched controls
+sh scripts/run_hyperparameter_dose.sh
+sbatch --export=ALL,LAMBDA_CON=0.0,RECODING_P=0.5,TEMPERATURE=0.1,SEED=42,WEIGHT_DECAY=0.0 \
+  scripts/run_card_contrastive.sbatch
+```
+
+Things that will bite you, all learned the hard way in this batch:
+
+* **DNABERT-2 is a k-mer tokenizer at 0.2123 tokens/nt.** Do not map token index → nucleotide
+  position. `codon_position_probe.token_spans()` does it correctly by cumulative token length
+  and verifies the round-trip; reuse it. 6 of 1863 frozen-test genes exceed 512 tokens.
+* **`inputs_embeds=` does not work on this model.** Its forward validates the kwarg and drops it
+  before calling `self.embeddings`. Use the forward-hook technique in `integrated_gradients()`.
+* **There is no CPU path.** The flash-attention implementation asserts `q.is_cuda`, so nothing
+  that runs the model can be smoke-tested locally; test the pure-Python parts instead.
+* **`WEIGHT_DECAY` is an explicit knob** (default 0.01 preserves every published arm; a
+  non-default value folds into `NAME` so output directories cannot collide). `train.py` uses
+  0.0. Any new control meant to reproduce M2's recipe must set it.
+* **Variant seed stays 0 across training-seed replicates.** That is what keeps M8's comparisons
+  paired. Changing it makes the arms differ in their variant sets rather than their weights.
+* `aggregate_seeds.py` groups by `{int(k): v for k, v in doc["per_row_groups"].items()}`. If you
+  reach for `enumerate()` there, `test_aggregator_grouping` will fail — let it.
