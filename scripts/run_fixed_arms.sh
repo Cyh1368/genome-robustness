@@ -22,32 +22,54 @@ mkdir -p outputs logs results
 
 SWEEP=$1; LAM=$2; PCON=$3; SFX=$4
 VSHA=$(sha256sum scripts/variants.py | cut -d' ' -f1)
+TAU=0.1
+# Pass "none" once the sweep has already finished: Slurm drops a completed job from the
+# dependency table and then refuses afterok:<id> outright with "Batch job submission
+# failed: Job dependency problem", which is not an obvious error for "that already
+# happened".
+if [ "$SWEEP" = "none" ]; then DEPSWEEP=""; else DEPSWEEP="--dependency=afterok:$SWEEP"; fi
+# run_card_contrastive.sbatch derives its output directory from the hyperparameters,
+# not from any tag the caller supplies, so the eval steps have to name that directory
+# the same way. Getting this wrong is what failed jobs 34956651/34956652: they looked
+# for outputs/card_amr_binary_contrastive_fixed, which nothing ever wrote.
+NAME_RAN="contrastive_lam${LAM}_p${PCON}_tau${TAU}"
+NAME_HARD="${NAME_RAN}_hard"
+MODEL_RAN="$REPO/outputs/$NAME_RAN"
+MODEL_HARD="$REPO/outputs/$NAME_HARD"
 echo "pinning variants.py sha256=$VSHA for every eval in this chain"
 
-# final contrastive training (random positives)
-TRAIN=$(sbatch --parsable --dependency=afterok:"$SWEEP" \
-    --export=ALL,LAM="$LAM",PCON="$PCON",SEED=1,TAG="contrastive_${SFX}",\
+# The script reads LAMBDA_CON / RECODING_P / HARD_POSITIVES. The first version of this
+# chain passed LAM / PCON / HARD, which the script ignores: both jobs silently fell back
+# to the selection file's lambda and p, neither used the mined positives, and both wrote
+# to the same output directory. Every one of those failures reported exit 0.
+TRAIN=$(sbatch --parsable $DEPSWEEP \
+    --export=ALL,LAMBDA_CON="$LAM",RECODING_P="$PCON",TEMPERATURE="$TAU",SEED=1,\
 EXPECT_VARIANTS_SHA=$VSHA scripts/run_card_contrastive.sbatch)
-# hard-positive mining arm: reuse the existing mined file, change only the negatives
-HTRAIN=$(sbatch --parsable --dependency=afterok:"$SWEEP" \
-    --export=ALL,LAM="$LAM",PCON="$PCON",SEED=1,TAG="hard_${SFX}",\
-HARD=data/mined/train_hard_p0.5.tsv,EXPECT_VARIANTS_SHA=$VSHA \
-    scripts/run_card_contrastive.sbatch)
+# hard-positive arm: reuse the existing mined file, change only the negatives
+HTRAIN=$(sbatch --parsable $DEPSWEEP \
+    --export=ALL,LAMBDA_CON="$LAM",RECODING_P="$PCON",TEMPERATURE="$TAU",SEED=1,\
+HARD_POSITIVES="$REPO/data/mined/train_hard_p${PCON}.tsv",\
+EXPECT_VARIANTS_SHA=$VSHA scripts/run_card_contrastive.sbatch)
+# Fail fast rather than discovering it after 9 GPU-minutes and two failed evals.
+[ -f "$REPO/data/mined/train_hard_p${PCON}.tsv" ] || {
+  echo "ERROR: no mined file for p=$PCON; the hard arm would silently become a second" >&2
+  echo "       random-positive arm. Available:" >&2
+  ls "$REPO/data/mined/" >&2; exit 1; }
 
 C_ROB=$(sbatch --parsable --dependency=afterok:"$TRAIN" \
-    --export=ALL,MODEL_PATH="$REPO/outputs/card_amr_binary_contrastive_${SFX}",\
+    --export=ALL,MODEL_PATH="$MODEL_RAN",\
 TAG="contrastive_${SFX}_test",EXPECT_VARIANTS_SHA=$VSHA \
     scripts/eval_card_robustness.sbatch)
 C_FLIP=$(sbatch --parsable --dependency=afterok:"$TRAIN" \
-    --export=ALL,MODEL_PATH="$REPO/outputs/card_amr_binary_contrastive_${SFX}",\
+    --export=ALL,MODEL_PATH="$MODEL_RAN",\
 TAG="contrastive_${SFX}",EXPECT_VARIANTS_SHA=$VSHA \
     scripts/run_card_flip_distance.sbatch)
 H_ROB=$(sbatch --parsable --dependency=afterok:"$HTRAIN" \
-    --export=ALL,MODEL_PATH="$REPO/outputs/card_amr_binary_hard_${SFX}",\
+    --export=ALL,MODEL_PATH="$MODEL_HARD",\
 TAG="hard_${SFX}_test",EXPECT_VARIANTS_SHA=$VSHA \
     scripts/eval_card_robustness.sbatch)
 H_FLIP=$(sbatch --parsable --dependency=afterok:"$HTRAIN" \
-    --export=ALL,MODEL_PATH="$REPO/outputs/card_amr_binary_hard_${SFX}",\
+    --export=ALL,MODEL_PATH="$MODEL_HARD",\
 TAG="hard_${SFX}",EXPECT_VARIANTS_SHA=$VSHA \
     scripts/run_card_flip_distance.sbatch)
 

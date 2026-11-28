@@ -41,7 +41,8 @@ else
   LAMBDA_CON="${LAMBDA_CON:-1.0}"; RECODING_P="${RECODING_P:-0.3}"; TEMPERATURE="${TEMPERATURE:-0.1}"
 fi
 # M6 arm: point at a mined hard-positive TSV to train the "hard positives" variant.
-# Left empty for the M5 random-positives arm.
+# Left empty for the M5 random-positives arm. The variable is HARD_POSITIVES, not HARD;
+# passing HARD= silently trains a second random-positive arm instead.
 HARD_POSITIVES="${HARD_POSITIVES:-}"
 HARD_FLAG=()
 NAME="contrastive_lam${LAMBDA_CON}_p${RECODING_P}_tau${TEMPERATURE}"
@@ -53,6 +54,21 @@ if [ -n "$HARD_POSITIVES" ]; then
   # would contrast a mined edit budget against a randomly-generated one of another
   # size, which is the kind of silent mismatch this project keeps getting bitten by.
   MINED_P=$(python -c "import json;print(json.load(open('${HARD_POSITIVES%.tsv}.stats.json'))['recoding_p'])")
+# Output-directory collision guard. NAME is derived from the hyperparameters, so two
+# arms that differ only in HARD_POSITIVES -- or a caller that sets the wrong variable
+# name -- land in the same directory and interleave checkpoints. That happened on
+# 2026-11-28: jobs 34956649 and 34956650 both trained random-positive arms into
+# outputs/contrastive_lam1.0_p0.5_tau0.1 because the chain passed HARD= instead of
+# HARD_POSITIVES=, and both reported success. Refuse to write into a finished model
+# directory unless explicitly told to.
+if [ -e "$ROOT/outputs/$NAME/pytorch_model.bin" ] || [ -e "$ROOT/outputs/$NAME/model.safetensors" ]; then
+  if [ "${OVERWRITE:-0}" != "1" ]; then
+    echo "ERROR: outputs/$NAME already holds a trained model. Refusing to overwrite it" >&2
+    echo "       (set OVERWRITE=1 if this is deliberate). If two arms were meant to run" >&2
+    echo "       concurrently they must not share a NAME." >&2
+    exit 1
+  fi
+fi
   if [ "$MINED_P" != "$RECODING_P" ]; then
     echo "refusing: mined at p=$MINED_P but training at p=$RECODING_P"; exit 1
   fi
