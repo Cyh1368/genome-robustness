@@ -45,7 +45,18 @@ fi
 # passing HARD= silently trains a second random-positive arm instead.
 HARD_POSITIVES="${HARD_POSITIVES:-}"
 HARD_FLAG=()
+# NAME_SUFFIX keeps seed replicates from colliding. It must be part of NAME, not a
+# caller-supplied tag: the output directory is derived from NAME, and the first
+# corrected chain learned that the hard way when two arms shared a directory.
 NAME="contrastive_lam${LAMBDA_CON}_p${RECODING_P}_tau${TEMPERATURE}"
+# Proposal ablation: NO_DESTRUCTIVE_NEGATIVES=1 drops the missense negative from the
+# InfoNCE candidate set. It must reach NAME, or the ablated run silently overwrites the
+# published arm -- the output directory is derived from NAME and nothing else.
+NO_DESTRUCTIVE_NEGATIVES="${NO_DESTRUCTIVE_NEGATIVES:-0}"
+NAME="${NAME}${NAME_SUFFIX:-}"
+if [ "$NO_DESTRUCTIVE_NEGATIVES" = "1" ]; then
+  NAME="${NAME}_nodestructive"
+fi
 if [ -n "$HARD_POSITIVES" ]; then
   HARD_FLAG=(--hard_positives "$HARD_POSITIVES")
   NAME="${NAME}_hard"
@@ -93,7 +104,8 @@ python scripts/train_contrastive.py \
   --fp16 \
   --save_steps 200 --eval_steps 200 --evaluation_strategy steps \
   --warmup_steps 50 --logging_steps 25 --save_total_limit 2 \
-  --seed 42 \
+  --seed "${SEED:-42}" \
+  --use_destructive_negatives "$([ "$NO_DESTRUCTIVE_NEGATIVES" = "1" ] && echo False || echo True)" \
   --output_dir "$ROOT/outputs/$NAME" \
   --log_level info
 

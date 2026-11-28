@@ -123,6 +123,13 @@ class ContrastiveTrainingArguments(TrainingArguments):
     # contrastive
     lambda_con: float = field(default=1.0, metadata={"help": "0.0 recovers the M2 baseline"})
     temperature: float = field(default=0.1)
+    use_destructive_negatives: bool = field(
+        default=True,
+        metadata={"help": "False drops the explicit missense negative from the InfoNCE "
+                          "candidate set, leaving only the synonym pair and other "
+                          "in-batch anchors. This is the proposal's ablation: does "
+                          "pushing destructively-edited sequences away actually buy "
+                          "anything, or is pulling synonymous ones together enough?"})
     no_test_eval: bool = field(
         default=False,
         metadata={"help": "never read test.csv; use for hyperparameter selection"})
@@ -327,17 +334,33 @@ def masked_mean_pool(hidden, attention_mask):
     return (hidden * mask).sum(1) / mask.sum(1).clamp(min=1)
 
 
-def info_nce(h, mask, temperature):
-    """h is (3B, H): anchors, then positives, then negatives."""
+def info_nce(h, mask, temperature, use_destructive: bool = True):
+    """h is (3B, H): anchors, then positives, then negatives.
+
+    With ``use_destructive=False`` the negative block is left out of the candidate set
+    entirely, so the only things an anchor must discriminate against are its own
+    synonymous partner and the other anchors' positives. That is the proposal's
+    "train a version of the model with destructive variants removed from the loss" and
+    it is the only way to say whether the missense term is doing work or just adding a
+    second gradient of similar size. Note the anchor block is still encoded and still
+    contributes in-batch negatives, so the two settings see the same number of forward
+    rows and differ in exactly one thing: whether x- is a candidate.
+    """
     b = h.shape[0] // 3
     h = torch.nn.functional.normalize(h, dim=-1)
     a, p, n = h[:b], h[b:2 * b], h[2 * b:]
-    # Lineup for anchor b: its own positive, every negative (including its own
-    # destructive counterpart), and the other anchors. The anchor itself is
-    # masked out -- it would trivially win and flatten the loss.
-    cands = torch.cat([p, n, a], dim=0)
+    if use_destructive:
+        # Lineup for anchor b: its own positive, every negative (including its own
+        # destructive counterpart), and the other anchors. The anchor itself is
+        # masked out -- it would trivially win and flatten the loss.
+        cands = torch.cat([p, n, a], dim=0)
+        self_col = 2 * b + torch.arange(b, device=h.device)
+    else:
+        # No destructive candidates: positives, then the anchor block serving purely as
+        # in-batch negatives. The self column shifts back by b accordingly.
+        cands = torch.cat([p, a], dim=0)
+        self_col = b + torch.arange(b, device=h.device)
     sim = a @ cands.t() / temperature
-    self_col = 2 * b + torch.arange(b, device=h.device)
     sim = sim.scatter(1, self_col[:, None], float("-inf"))
     targets = torch.arange(b, device=h.device)
     per = torch.nn.functional.cross_entropy(sim, targets, reduction="none")
@@ -349,10 +372,12 @@ def info_nce(h, mask, temperature):
 class ContrastiveTrainer(Trainer):
     """Trainer with L = L_cls + lambda * L_con, plus collapse diagnostics."""
 
-    def __init__(self, *args, lambda_con=1.0, temperature=0.1, **kwargs):
+    def __init__(self, *args, lambda_con=1.0, temperature=0.1,
+                 use_destructive_negatives=True, **kwargs):
         super().__init__(*args, **kwargs)
         self.lambda_con = lambda_con
         self.temperature = temperature
+        self.use_destructive_negatives = use_destructive_negatives
         self._stats: dict[str, list[float]] = {"loss_cls": [], "loss_con": [],
                                                "emb_std": [], "mean_cos": []}
 
@@ -391,7 +416,8 @@ class ContrastiveTrainer(Trainer):
         else:
             h = masked_mean_pool(last_layer(outputs.hidden_states),
                                inputs["attention_mask"])
-            loss_con = info_nce(h, con_mask, self.temperature)
+            loss_con = info_nce(h, con_mask, self.temperature,
+                                self.use_destructive_negatives)
             loss = loss_cls + self.lambda_con * loss_con
 
         # Collapse guard. If embeddings collapse to a point, emb_std -> 0 and
@@ -471,6 +497,7 @@ def main():
     trainer = ContrastiveTrainer(
         model=model, tokenizer=tokenizer, args=training_args,
         lambda_con=training_args.lambda_con, temperature=training_args.temperature,
+        use_destructive_negatives=training_args.use_destructive_negatives,
         train_dataset=train_dataset, eval_dataset=dev_dataset,
         compute_metrics=make_compute_metrics(),
         data_collator=ContrastiveCollator(tokenizer))

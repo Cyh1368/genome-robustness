@@ -192,6 +192,62 @@ def main() -> int:
           len(warn_on_edit_size_mismatch({("syn", 0.3): 97.51,
                                           ("ctrl", 0.3): 203.0}, [0.3])) == 1)
 
+    print("\nInfoNCE destructive-negative ablation does what it says")
+    # The proposal's ablation, and the flag that implements it. A silently ignored
+    # flag here would report "removing the negatives does not matter" as a finding
+    # when nothing was actually removed -- the exact failure mode that made two
+    # training jobs run the same arm because HARD= was passed where the script read
+    # HARD_POSITIVES=. So: assert the negatives have influence in one mode and NONE in
+    # the other, rather than just asserting the loss is finite.
+    import torch
+    from train_contrastive import info_nce
+    torch.manual_seed(0)
+    b, H = 6, 32
+    h = torch.randn(3 * b, H)
+    mask = torch.ones(b)
+    base = info_nce(h, mask, 0.1, use_destructive=True)
+    nod = info_nce(h, mask, 0.1, use_destructive=False)
+    check("both modes give a finite loss",
+          bool(torch.isfinite(base)) and bool(torch.isfinite(nod)))
+    check("the two modes are not the same objective", abs(float(base) - float(nod)) > 1e-6)
+    # Perturb ONLY the negative block. If use_destructive=False really drops them,
+    # the loss must be bit-identical; if True, it must move.
+    h2 = h.clone()
+    h2[2 * b:] = torch.randn(b, H) * 3.0 + 5.0
+    check("with negatives enabled, perturbing them changes the loss",
+          abs(float(info_nce(h2, mask, 0.1, True)) - float(base)) > 1e-6)
+    check("with negatives disabled, perturbing them changes NOTHING",
+          abs(float(info_nce(h2, mask, 0.1, False)) - float(nod)) < 1e-6)
+    # Masked rows have their own loss term dropped. Note their positives remain in the
+    # candidate set for the other anchors, so this is NOT "masked rows are invisible" --
+    # asserting that would be asserting something the objective does not do. What is
+    # guaranteed, and what the collapse guard depends on, is that a fully masked batch
+    # contributes exactly zero rather than NaN or a spurious nonzero gradient scale.
+    m_zero = torch.zeros(b)
+    check("a fully masked batch contributes exactly zero loss",
+          abs(float(info_nce(h, m_zero, 0.1, True))) < 1e-12
+          and abs(float(info_nce(h, m_zero, 0.1, False))) < 1e-12)
+    m_part = mask.clone(); m_part[3:] = 0.0
+    check("a partially masked batch stays finite and is not just a rescaled copy",
+          bool(torch.isfinite(info_nce(h, m_part, 0.1, True)))
+          and abs(float(info_nce(h, m_part, 0.1, True)) - float(base)) > 1e-6)
+    # A degenerate all-identical embedding must cost more than a good one. The reference
+    # has to be a GOOD embedding, not the random `h` used above: for random 32-d unit
+    # vectors at temperature 0.1 every pairwise similarity is near 0, so the logits are
+    # near-uniform and the loss is already ~log(3b-1), which is exactly the collapsed
+    # value. Asserting collapse > random therefore compares a failure against itself and
+    # fails for a reason unrelated to the code.
+    h_good = torch.randn(3 * b, H)
+    h_good[b:2 * b] = h_good[:b] + 0.01 * torch.randn(b, H)   # positive ~= anchor
+    h_good[2 * b:] = torch.randn(b, H) * 4.0                  # negatives far away
+    h_collapse = torch.ones(3 * b, H)
+    loss_good = float(info_nce(h_good, mask, 0.1, True))
+    loss_collapse = float(info_nce(h_collapse, mask, 0.1, True))
+    check(f"a fully collapsed embedding costs far more than a good one "
+          f"({loss_collapse:.2f} vs {loss_good:.2f})",
+          loss_collapse > loss_good + 1.0)
+    check("a good embedding is close to zero loss", loss_good < 0.5)
+
     print("\nflip-distance helpers")
     from flip_distance import apply_edit, candidate_edits
     rng0 = random.Random(0)

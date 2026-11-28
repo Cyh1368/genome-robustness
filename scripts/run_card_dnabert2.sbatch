@@ -49,12 +49,21 @@ fi
 # fallback (weights, tokenizer and task are unchanged).
 bash scripts/patch_dnabert2_attention.sh
 
+# Seed replicates. The proposal specifies three seeds per configuration; everything
+# published so far is a single seed (42, the train.py default, which this script used to
+# hard-code by omission). SEED and NAME_SUFFIX let one script produce all of them.
+# NAME_SUFFIX must be empty for seed 42 so the published artifacts keep their names.
+SEED="${SEED:-42}"
+NAME_SUFFIX="${NAME_SUFFIX:-}"
+NAME="card_amr_binary_dnabert2${NAME_SUFFIX}"
+echo "training baseline with seed=$SEED into outputs/$NAME"
+
 cd DNABERT_2/finetune
 python train.py \
   --model_name_or_path zhihan1996/DNABERT-2-117M \
   --data_path "$DATA_DIR" \
   --kmer -1 \
-  --run_name card_amr_binary_dnabert2 \
+  --run_name "$NAME" \
   --model_max_length 512 \
   --per_device_train_batch_size 8 \
   --per_device_eval_batch_size 16 \
@@ -69,7 +78,8 @@ python train.py \
   --logging_steps 25 \
   --save_total_limit 2 \
   --save_model True \
-  --output_dir "$ROOT/outputs/card_amr_binary_dnabert2" \
+  --seed "$SEED" \
+  --output_dir "$ROOT/outputs/$NAME" \
   --log_level info \
   --find_unused_parameters False
 
