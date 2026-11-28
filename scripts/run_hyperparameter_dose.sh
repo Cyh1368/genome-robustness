@@ -15,19 +15,27 @@
 #    p=0.05 variants. It is not a model trained at p=0.05. Reading it as one would make
 #    the dose-response curve look measured when it is not.
 #
-# 3. lambda=0.0 is the objective-isolation anchor. I expected it to rescue a recipe
-#    confound -- M2 was fine-tuned with DNABERT_2/finetune/train.py and the contrastive
-#    arm with scripts/train_contrastive.py -- but checking the two launch scripts shows
-#    learning rate 3e-5, 5 epochs, per-device batch 8 and warmup 50 are IDENTICAL, and
-#    ContrastiveDataset.__len__ returns the row count, so optimizer steps per epoch match
-#    too. The confound is absent, so this arm is not a rescue; it is still the right
-#    control, because it holds train_contrastive.py fixed and varies only the objective,
-#    which is what "the InfoNCE term caused the change" actually needs. It also anchors
-#    the low end of the curve: without a lambda=0 point, "SFR falls as lambda rises" has
-#    no measured zero.
+# 3. lambda=0.0 is the objective-isolation anchor, and it exposed a confound I had
+#    written off. I first checked the two launch scripts, saw learning rate 3e-5, 5
+#    epochs, per-device batch 8, gradient accumulation 4 and warmup 50 identical, and
+#    concluded the recipe confound was absent. That was wrong, and wrong in the way that
+#    is easiest to miss: ContrastiveTrainingArguments sets weight_decay=0.01 as a DATACLASS
+#    DEFAULT while train.py leaves it at the transformers default of 0.0. Neither command
+#    line mentions it, so a diff of the two launch scripts cannot show it.
 #
-#    What does differ at lambda>0 is that each step encodes three sequences instead of one
-#    and receives a different gradient. That is the intervention, not a confound.
+#    The lambda=0 arm came out SFR 0.1110 against M2's 0.0758 -- a CE-only fine-tune that
+#    is markedly MORE fragile than the baseline it was supposed to reproduce. Weight decay
+#    is the one known difference between them, so it cannot currently be excluded as the
+#    cause. Two follow-up arms with WEIGHT_DECAY=0.0 bound the question: lambda=0 either
+#    reproduces M2's SFR (recipe equivalent, the fragility was weight decay) or it does not
+#    (train_contrastive.py differs from train.py in some further way), and lambda=1 either
+#    keeps its MFR - SFR gain (the headline is not a weight-decay artifact) or loses it.
+#
+#    What the existing lambda ladder still establishes on its own: all four lambda arms
+#    share weight_decay 0.01, so the trend across lambda is a dose-response of the
+#    objective at fixed regularisation, and the lambda=0 point is the correct internal
+#    reference for "the InfoNCE term did this". What it does NOT license is comparing any
+#    of them to M2 as though only the objective differed.
 #
 # Every arm uses seed 42, the seed every published number comes from, and variant seed 0,
 # so all arms stay paired with the existing baseline on identical recodings.

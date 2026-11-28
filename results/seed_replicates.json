@@ -1,0 +1,789 @@
+{
+  "baselines": {
+    "42": "/nfs/roberts/project/cpsc4710/cpsc4710_ch2499/genome-robustness/outputs/card_amr_binary_dnabert2",
+    "7": "/nfs/roberts/project/cpsc4710/cpsc4710_ch2499/genome-robustness/outputs/card_amr_binary_dnabert2_s7",
+    "13": "/nfs/roberts/project/cpsc4710/cpsc4710_ch2499/genome-robustness/outputs/card_amr_binary_dnabert2_s13"
+  },
+  "reps": 2000,
+  "arms": {
+    "contrastive": {
+      "n_seeds": 3,
+      "per_seed": {
+        "7": {
+          "arm_model": "/nfs/roberts/project/cpsc4710/cpsc4710_ch2499/genome-robustness/outputs/contrastive_lam1.0_p0.5_tau0.1_s7",
+          "arm_macro_f1": 0.9645621498236149,
+          "baseline_macro_f1": 0.9624183006535947,
+          "raw": {
+            "sfr_p0.3": 0.0404723564143854,
+            "mfr_p0.3": 0.08405797101449275,
+            "mfr_minus_sfr_p0.3": 0.04358561460010735,
+            "esr_missense_over_syn": 2.222825496798152
+          },
+          "paired": {
+            "sfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.11347289318303812,
+              "arm_mean": 0.0404723564143854,
+              "diff": -0.07300053676865272,
+              "lo95": -0.1063595729908002,
+              "hi95": -0.015176678445229777,
+              "frac_resamples_favouring_arm": 0.9995
+            },
+            "sfr_p0.1": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.018035426731078906,
+              "arm_mean": 0.013955984970477724,
+              "diff": -0.0040794417606011815,
+              "lo95": -0.009664008939750487,
+              "hi95": 0.0014118113982551344,
+              "frac_resamples_favouring_arm": 0.932
+            },
+            "sfr_p0.05": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.008803005904455182,
+              "arm_mean": 0.009232420826623726,
+              "diff": 0.0004294149221685454,
+              "lo95": -0.004704858040315941,
+              "hi95": 0.0056001951834542575,
+              "frac_resamples_favouring_arm": 0.4605
+            },
+            "cfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.06376811594202898,
+              "arm_mean": 0.05389157273215245,
+              "diff": -0.009876543209876545,
+              "lo95": -0.03143987807780911,
+              "hi95": 0.014803204024290757,
+              "frac_resamples_favouring_arm": 0.7765
+            },
+            "mfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.06731078904991948,
+              "arm_mean": 0.08405797101449275,
+              "diff": 0.016747181964573272,
+              "lo95": -0.014024129130109163,
+              "hi95": 0.05581330082078326,
+              "frac_resamples_favouring_arm": 0.786
+            },
+            "dfr_combined": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.0021470746108427268,
+              "arm_mean": 0.0030595813204508855,
+              "diff": 0.000912506709608159,
+              "lo95": -0.001200462652643626,
+              "hi95": 0.002718793399712826,
+              "frac_resamples_favouring_arm": 0.8015
+            },
+            "mfr_minus_sfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": -0.04616210413311862,
+              "arm_mean": 0.04358561460010735,
+              "diff": 0.08974771873322597,
+              "lo95": 0.0349478112456688,
+              "hi95": 0.15576245645238157,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "sfr_minus_cfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.04970477724100913,
+              "arm_mean": -0.013419216317767043,
+              "diff": -0.06312399355877617,
+              "lo95": -0.11200165601679812,
+              "hi95": -0.015726840993611758,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "flip_within_budget": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.18357487922705315,
+              "arm_mean": 0.18250134192163178,
+              "diff": -0.0010735373054213634,
+              "lo95": -0.04401462425612762,
+              "hi95": 0.047478852782327184,
+              "frac_resamples_favouring_arm": 0.421
+            },
+            "flip_distance": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 11.977455716586151,
+              "arm_mean": 12.001073537305421,
+              "diff": 0.023617820719269995,
+              "lo95": -0.23197839411779697,
+              "hi95": 0.23711919306369766,
+              "frac_resamples_favouring_arm": 0.3575
+            }
+          }
+        },
+        "13": {
+          "arm_model": "/nfs/roberts/project/cpsc4710/cpsc4710_ch2499/genome-robustness/outputs/contrastive_lam1.0_p0.5_tau0.1_s13",
+          "arm_macro_f1": 0.9613300952736783,
+          "baseline_macro_f1": 0.9683145455253019,
+          "raw": {
+            "sfr_p0.3": 0.033494363929146544,
+            "mfr_p0.3": 0.09715512614063339,
+            "mfr_minus_sfr_p0.3": 0.06366076221148684,
+            "esr_missense_over_syn": 2.3309549298634575
+          },
+          "paired": {
+            "sfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.12506709608158884,
+              "arm_mean": 0.033494363929146544,
+              "diff": -0.0915727321524423,
+              "lo95": -0.1552840149884556,
+              "hi95": -0.010591145470939556,
+              "frac_resamples_favouring_arm": 0.998
+            },
+            "sfr_p0.1": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.014814814814814814,
+              "arm_mean": 0.012560386473429951,
+              "diff": -0.002254428341384863,
+              "lo95": -0.007511204548793949,
+              "hi95": 0.002575594478598768,
+              "frac_resamples_favouring_arm": 0.8065
+            },
+            "sfr_p0.05": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.006763285024154589,
+              "arm_mean": 0.009017713365539453,
+              "diff": 0.0022544283413848632,
+              "lo95": -0.00046452272411488707,
+              "hi95": 0.00511785645825723,
+              "frac_resamples_favouring_arm": 0.0465
+            },
+            "cfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.0699946323134729,
+              "arm_mean": 0.0640901771336554,
+              "diff": -0.005904455179817501,
+              "lo95": -0.027945999694295634,
+              "hi95": 0.032834611040304024,
+              "frac_resamples_favouring_arm": 0.6165
+            },
+            "mfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.06108427267847558,
+              "arm_mean": 0.09715512614063339,
+              "diff": 0.03607085346215781,
+              "lo95": 0.010304815993275037,
+              "hi95": 0.07378644765498481,
+              "frac_resamples_favouring_arm": 0.9975
+            },
+            "dfr_combined": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.0011272141706924316,
+              "arm_mean": 0.002844873859366613,
+              "diff": 0.0017176596886741816,
+              "lo95": 0.0003813466702749964,
+              "hi95": 0.0034299175378615272,
+              "frac_resamples_favouring_arm": 0.997
+            },
+            "mfr_minus_sfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": -0.06398282340311327,
+              "arm_mean": 0.06366076221148685,
+              "diff": 0.12764358561460012,
+              "lo95": 0.0703149093810555,
+              "hi95": 0.20134291300139612,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "sfr_minus_cfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.05507246376811595,
+              "arm_mean": -0.03059581320450886,
+              "diff": -0.0856682769726248,
+              "lo95": -0.14162979556188135,
+              "hi95": -0.03932493922493925,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "flip_within_budget": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.19269994632313472,
+              "arm_mean": 0.20021470746108427,
+              "diff": 0.007514761137949544,
+              "lo95": -0.009528642682496471,
+              "hi95": 0.028363956181751655,
+              "frac_resamples_favouring_arm": 0.772
+            },
+            "flip_distance": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 11.99248523886205,
+              "arm_mean": 11.923242082662373,
+              "diff": -0.06924315619967794,
+              "lo95": -0.2090022592285547,
+              "hi95": 0.05865147577692067,
+              "frac_resamples_favouring_arm": 0.8355
+            }
+          }
+        },
+        "42": {
+          "arm_model": "/nfs/roberts/project/cpsc4710/cpsc4710_ch2499/genome-robustness/outputs/contrastive_lam1.0_p0.5_tau0.1",
+          "arm_macro_f1": 0.9650905650401734,
+          "baseline_macro_f1": 0.9667009153745563,
+          "raw": {
+            "sfr_p0.3": 0.03628556092324209,
+            "mfr_p0.3": 0.09200214707461085,
+            "mfr_minus_sfr_p0.3": 0.05571658615136876,
+            "esr_missense_over_syn": 2.3353411846381507
+          },
+          "paired": {
+            "sfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.07579173376274825,
+              "arm_mean": 0.03628556092324209,
+              "diff": -0.03950617283950617,
+              "lo95": -0.05649670989270233,
+              "hi95": -0.01401703261079084,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "sfr_p0.1": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.01320450885668277,
+              "arm_mean": 0.012453032742887815,
+              "diff": -0.0007514761137949543,
+              "lo95": -0.0041066534914361,
+              "hi95": 0.0030656509424381146,
+              "frac_resamples_favouring_arm": 0.652
+            },
+            "sfr_p0.05": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.005797101449275362,
+              "arm_mean": 0.009232420826623726,
+              "diff": 0.0034353193773483627,
+              "lo95": 0.00042909621578099833,
+              "hi95": 0.007425600543438525,
+              "frac_resamples_favouring_arm": 0.013
+            },
+            "cfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.05646806226516371,
+              "arm_mean": 0.06140633387010199,
+              "diff": 0.004938271604938273,
+              "lo95": -0.011726670220393637,
+              "hi95": 0.023804359341066793,
+              "frac_resamples_favouring_arm": 0.335
+            },
+            "mfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.0596886741814278,
+              "arm_mean": 0.09200214707461085,
+              "diff": 0.03231347289318304,
+              "lo95": 0.010466818132030445,
+              "hi95": 0.059043521314760074,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "dfr_combined": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.002308105206655931,
+              "arm_mean": 0.002737520128824477,
+              "diff": 0.0004294149221685454,
+              "lo95": -0.0015161432705667417,
+              "hi95": 0.0022624943416295683,
+              "frac_resamples_favouring_arm": 0.6745
+            },
+            "mfr_minus_sfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": -0.01610305958132045,
+              "arm_mean": 0.05571658615136876,
+              "diff": 0.07181964573268922,
+              "lo95": 0.040842359377058914,
+              "hi95": 0.11014038825228348,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "sfr_minus_cfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.01932367149758454,
+              "arm_mean": -0.025120772946859906,
+              "diff": -0.04444444444444445,
+              "lo95": -0.07508221611233827,
+              "hi95": -0.01690134710703244,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "flip_within_budget": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.2050456253354804,
+              "arm_mean": 0.19001610305958133,
+              "diff": -0.015029522275899088,
+              "lo95": -0.04948043201410658,
+              "hi95": 0.010469594788564105,
+              "frac_resamples_favouring_arm": 0.1295
+            },
+            "flip_distance": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 11.917874396135266,
+              "arm_mean": 11.997316156736447,
+              "diff": 0.0794417606011809,
+              "lo95": -0.047752257380567806,
+              "hi95": 0.24602353741983984,
+              "frac_resamples_favouring_arm": 0.127
+            }
+          }
+        }
+      },
+      "metrics": {
+        "mfr_minus_sfr_p0.3": {
+          "direction_expected": "higher",
+          "diffs": [
+            0.08974771873322597,
+            0.12764358561460012,
+            0.07181964573268922
+          ],
+          "median_diff": 0.08974771873322597,
+          "min_diff": 0.07181964573268922,
+          "max_diff": 0.12764358561460012,
+          "n_seeds": 3,
+          "n_seeds_ci_excludes_zero_in_expected_direction": 3,
+          "all_seeds_agree_in_sign": true
+        },
+        "sfr_p0.3": {
+          "direction_expected": "lower",
+          "diffs": [
+            -0.07300053676865272,
+            -0.0915727321524423,
+            -0.03950617283950617
+          ],
+          "median_diff": -0.07300053676865272,
+          "min_diff": -0.0915727321524423,
+          "max_diff": -0.03950617283950617,
+          "n_seeds": 3,
+          "n_seeds_ci_excludes_zero_in_expected_direction": 3,
+          "all_seeds_agree_in_sign": true
+        },
+        "flip_within_budget": {
+          "direction_expected": "lower",
+          "diffs": [
+            -0.0010735373054213634,
+            0.007514761137949544,
+            -0.015029522275899088
+          ],
+          "median_diff": -0.0010735373054213634,
+          "min_diff": -0.015029522275899088,
+          "max_diff": 0.007514761137949544,
+          "n_seeds": 3,
+          "n_seeds_ci_excludes_zero_in_expected_direction": 0,
+          "all_seeds_agree_in_sign": false
+        }
+      },
+      "between_seed_interval": "not computed: with 3 seeds a between-seed SD has 2 degrees of freedom and its interval is dominated by its own uncertainty. The evidence n=3 supports is the replication count above, not a pooled interval. Rows were deliberately NOT pooled across seeds either: that would treat three independently trained models as three observations of one model and discard the between-model variance these replicates exist to measure."
+    },
+    "hard": {
+      "n_seeds": 3,
+      "per_seed": {
+        "7": {
+          "arm_model": "/nfs/roberts/project/cpsc4710/cpsc4710_ch2499/genome-robustness/outputs/contrastive_lam1.0_p0.5_tau0.1_s7_hard",
+          "arm_macro_f1": 0.9613259031336928,
+          "baseline_macro_f1": 0.9624183006535947,
+          "raw": {
+            "sfr_p0.3": 0.03295759527643586,
+            "mfr_p0.3": 0.10670960815888353,
+            "mfr_minus_sfr_p0.3": 0.07375201288244768,
+            "esr_missense_over_syn": 2.406090896725914
+          },
+          "paired": {
+            "sfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.11347289318303812,
+              "arm_mean": 0.03295759527643586,
+              "diff": -0.08051529790660225,
+              "lo95": -0.12519026615785037,
+              "hi95": -0.010353045013239207,
+              "frac_resamples_favouring_arm": 0.993
+            },
+            "sfr_p0.1": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.018035426731078906,
+              "arm_mean": 0.012023617820719269,
+              "diff": -0.0060118089103596345,
+              "lo95": -0.014863028307474824,
+              "hi95": 0.0021781674004447667,
+              "frac_resamples_favouring_arm": 0.902
+            },
+            "sfr_p0.05": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.008803005904455182,
+              "arm_mean": 0.007836822329575954,
+              "diff": -0.0009661835748792272,
+              "lo95": -0.0046916433103485235,
+              "hi95": 0.003181508459181304,
+              "frac_resamples_favouring_arm": 0.665
+            },
+            "cfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.06376811594202898,
+              "arm_mean": 0.06333870101986044,
+              "diff": -0.0004294149221685457,
+              "lo95": -0.020470586543231722,
+              "hi95": 0.025796698112036227,
+              "frac_resamples_favouring_arm": 0.465
+            },
+            "mfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.06731078904991948,
+              "arm_mean": 0.10670960815888353,
+              "diff": 0.03939881910896404,
+              "lo95": 0.009564320586865977,
+              "hi95": 0.08021945011966608,
+              "frac_resamples_favouring_arm": 0.9965
+            },
+            "dfr_combined": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.0021470746108427268,
+              "arm_mean": 0.0022544283413848632,
+              "diff": 0.0001073537305421365,
+              "lo95": -0.0022767574146867822,
+              "hi95": 0.0023044346901742335,
+              "frac_resamples_favouring_arm": 0.5465
+            },
+            "mfr_minus_sfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": -0.04616210413311862,
+              "arm_mean": 0.07375201288244766,
+              "diff": 0.11991411701556631,
+              "lo95": 0.06997569126069689,
+              "hi95": 0.184567894812869,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "sfr_minus_cfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.04970477724100913,
+              "arm_mean": -0.030381105743424588,
+              "diff": -0.08008588298443371,
+              "lo95": -0.1282899357072206,
+              "hi95": -0.034243857677757,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "flip_within_budget": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.18357487922705315,
+              "arm_mean": 0.16800858829844337,
+              "diff": -0.015566290928609769,
+              "lo95": -0.03589207100810339,
+              "hi95": 0.005962773429660834,
+              "frac_resamples_favouring_arm": 0.078
+            },
+            "flip_distance": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 11.977455716586151,
+              "arm_mean": 12.121309715512615,
+              "diff": 0.1438539989264627,
+              "lo95": -0.015486572365072062,
+              "hi95": 0.31337187594525107,
+              "frac_resamples_favouring_arm": 0.0435
+            }
+          }
+        },
+        "13": {
+          "arm_model": "/nfs/roberts/project/cpsc4710/cpsc4710_ch2499/genome-robustness/outputs/contrastive_lam1.0_p0.5_tau0.1_s13_hard",
+          "arm_macro_f1": 0.9586258991125036,
+          "baseline_macro_f1": 0.9683145455253019,
+          "raw": {
+            "sfr_p0.3": 0.030703166935050995,
+            "mfr_p0.3": 0.10316693505099302,
+            "mfr_minus_sfr_p0.3": 0.07246376811594202,
+            "esr_missense_over_syn": 2.4124913923836555
+          },
+          "paired": {
+            "sfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.12506709608158884,
+              "arm_mean": 0.030703166935050995,
+              "diff": -0.09436392914653785,
+              "lo95": -0.16128465902490027,
+              "hi95": -0.00906021647397853,
+              "frac_resamples_favouring_arm": 0.998
+            },
+            "sfr_p0.1": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.014814814814814814,
+              "arm_mean": 0.01148684916800859,
+              "diff": -0.003327965646806227,
+              "lo95": -0.008309645286686103,
+              "hi95": 0.0016655566238343966,
+              "frac_resamples_favouring_arm": 0.8945
+            },
+            "sfr_p0.05": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.006763285024154589,
+              "arm_mean": 0.007944176060118088,
+              "diff": 0.0011808910359634999,
+              "lo95": -0.0014830497677574943,
+              "hi95": 0.004166977611940297,
+              "frac_resamples_favouring_arm": 0.168
+            },
+            "cfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.0699946323134729,
+              "arm_mean": 0.06580783682232957,
+              "diff": -0.004186795491143318,
+              "lo95": -0.026580454487182197,
+              "hi95": 0.035186374469034894,
+              "frac_resamples_favouring_arm": 0.5665
+            },
+            "mfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.06108427267847558,
+              "arm_mean": 0.10316693505099302,
+              "diff": 0.04208266237251745,
+              "lo95": 0.017055940540472013,
+              "hi95": 0.08420557976610765,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "dfr_combined": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.0011272141706924316,
+              "arm_mean": 0.0027911969940955447,
+              "diff": 0.0016639828234031133,
+              "lo95": 0.0005827425416000775,
+              "hi95": 0.0031335704446865792,
+              "frac_resamples_favouring_arm": 0.9995
+            },
+            "mfr_minus_sfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": -0.06398282340311327,
+              "arm_mean": 0.07246376811594203,
+              "diff": 0.1364465915190553,
+              "lo95": 0.08420123565754634,
+              "hi95": 0.20278959125435736,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "sfr_minus_cfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.05507246376811595,
+              "arm_mean": -0.03510466988727859,
+              "diff": -0.09017713365539452,
+              "lo95": -0.146095450049456,
+              "hi95": -0.042502696871628914,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "flip_within_budget": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.19269994632313472,
+              "arm_mean": 0.1846484165324745,
+              "diff": -0.008051529790660225,
+              "lo95": -0.03778631318401902,
+              "hi95": 0.047640025173064704,
+              "frac_resamples_favouring_arm": 0.3795
+            },
+            "flip_distance": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 11.99248523886205,
+              "arm_mean": 12.042941492216855,
+              "diff": 0.05045625335480408,
+              "lo95": -0.24083469874134208,
+              "hi95": 0.22192045978465313,
+              "frac_resamples_favouring_arm": 0.362
+            }
+          }
+        },
+        "42": {
+          "arm_model": "/nfs/roberts/project/cpsc4710/cpsc4710_ch2499/genome-robustness/outputs/contrastive_lam1.0_p0.5_tau0.1_hard",
+          "arm_macro_f1": 0.9608028330537153,
+          "baseline_macro_f1": 0.9667009153745563,
+          "raw": {
+            "sfr_p0.3": 0.043478260869565216,
+            "mfr_p0.3": 0.10112721417069244,
+            "mfr_minus_sfr_p0.3": 0.05764895330112722,
+            "esr_missense_over_syn": 2.323562323806485
+          },
+          "paired": {
+            "sfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.07579173376274825,
+              "arm_mean": 0.043478260869565216,
+              "diff": -0.03231347289318304,
+              "lo95": -0.04710565825032003,
+              "hi95": -0.01377956919145164,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "sfr_p0.1": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.01320450885668277,
+              "arm_mean": 0.015780998389694042,
+              "diff": 0.002576489533011271,
+              "lo95": -0.0015102481121898597,
+              "hi95": 0.006173886244077577,
+              "frac_resamples_favouring_arm": 0.0985
+            },
+            "sfr_p0.05": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.005797101449275362,
+              "arm_mean": 0.011057434245840044,
+              "diff": 0.005260332796564681,
+              "lo95": 0.00043124568197520083,
+              "hi95": 0.010019363113649662,
+              "frac_resamples_favouring_arm": 0.0105
+            },
+            "cfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.05646806226516371,
+              "arm_mean": 0.07074610842726783,
+              "diff": 0.014278046162104133,
+              "lo95": -0.009219208931905651,
+              "hi95": 0.03793445878848064,
+              "frac_resamples_favouring_arm": 0.1925
+            },
+            "mfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.0596886741814278,
+              "arm_mean": 0.10112721417069244,
+              "diff": 0.041438539989264625,
+              "lo95": 0.019340085726029008,
+              "hi95": 0.06906996014871004,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "dfr_combined": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.002308105206655931,
+              "arm_mean": 0.003757380568974772,
+              "diff": 0.0014492753623188404,
+              "lo95": -0.0011115451388888891,
+              "hi95": 0.0036197430609263546,
+              "frac_resamples_favouring_arm": 0.88
+            },
+            "mfr_minus_sfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": -0.01610305958132045,
+              "arm_mean": 0.057648953301127216,
+              "diff": 0.07375201288244766,
+              "lo95": 0.041983501600590986,
+              "hi95": 0.11360140653357531,
+              "frac_resamples_favouring_arm": 1.0
+            },
+            "sfr_minus_cfr_p0.3": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.01932367149758454,
+              "arm_mean": -0.027267847557702632,
+              "diff": -0.04659151905528717,
+              "lo95": -0.08363826034649403,
+              "hi95": -0.011230766778510119,
+              "frac_resamples_favouring_arm": 0.999
+            },
+            "flip_within_budget": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 0.2050456253354804,
+              "arm_mean": 0.21792807300053677,
+              "diff": 0.01288244766505636,
+              "lo95": -0.04525679188799856,
+              "hi95": 0.046651647474897424,
+              "frac_resamples_favouring_arm": 0.6775
+            },
+            "flip_distance": {
+              "n_shared_rows": 1863,
+              "n_clusters": 925,
+              "baseline_mean": 11.917874396135266,
+              "arm_mean": 11.746108427267847,
+              "diff": -0.17176596886741816,
+              "lo95": -0.37310900438526046,
+              "hi95": 0.13315876056873177,
+              "frac_resamples_favouring_arm": 0.8765
+            }
+          }
+        }
+      },
+      "metrics": {
+        "mfr_minus_sfr_p0.3": {
+          "direction_expected": "higher",
+          "diffs": [
+            0.11991411701556631,
+            0.1364465915190553,
+            0.07375201288244766
+          ],
+          "median_diff": 0.11991411701556631,
+          "min_diff": 0.07375201288244766,
+          "max_diff": 0.1364465915190553,
+          "n_seeds": 3,
+          "n_seeds_ci_excludes_zero_in_expected_direction": 3,
+          "all_seeds_agree_in_sign": true
+        },
+        "sfr_p0.3": {
+          "direction_expected": "lower",
+          "diffs": [
+            -0.08051529790660225,
+            -0.09436392914653785,
+            -0.03231347289318304
+          ],
+          "median_diff": -0.08051529790660225,
+          "min_diff": -0.09436392914653785,
+          "max_diff": -0.03231347289318304,
+          "n_seeds": 3,
+          "n_seeds_ci_excludes_zero_in_expected_direction": 3,
+          "all_seeds_agree_in_sign": true
+        },
+        "flip_within_budget": {
+          "direction_expected": "lower",
+          "diffs": [
+            -0.015566290928609769,
+            -0.008051529790660225,
+            0.01288244766505636
+          ],
+          "median_diff": -0.008051529790660225,
+          "min_diff": -0.015566290928609769,
+          "max_diff": 0.01288244766505636,
+          "n_seeds": 3,
+          "n_seeds_ci_excludes_zero_in_expected_direction": 0,
+          "all_seeds_agree_in_sign": false
+        }
+      },
+      "between_seed_interval": "not computed: with 3 seeds a between-seed SD has 2 degrees of freedom and its interval is dominated by its own uncertainty. The evidence n=3 supports is the replication count above, not a pooled interval. Rows were deliberately NOT pooled across seeds either: that would treat three independently trained models as three observations of one model and discard the between-model variance these replicates exist to measure."
+    }
+  },
+  "timestamp_utc": "2026-11-28T20:21:42+00:00"
+}

@@ -53,7 +53,18 @@ NAME="contrastive_lam${LAMBDA_CON}_p${RECODING_P}_tau${TEMPERATURE}"
 # InfoNCE candidate set. It must reach NAME, or the ablated run silently overwrites the
 # published arm -- the output directory is derived from NAME and nothing else.
 NO_DESTRUCTIVE_NEGATIVES="${NO_DESTRUCTIVE_NEGATIVES:-0}"
+# ContrastiveTrainingArguments defaults weight_decay to 0.01, while DNABERT_2/finetune/
+# train.py leaves it at the transformers default of 0.0. Neither launch line mentions it,
+# so the difference is invisible in a diff of the two scripts -- it lives in a dataclass
+# default. Set it explicitly so a control that is meant to match M2's recipe actually
+# does. Default preserves every published arm.
+WEIGHT_DECAY="${WEIGHT_DECAY:-0.01}"
 NAME="${NAME}${NAME_SUFFIX:-}"
+# Same reasoning as above: an arm that differs only in weight decay must not land in the
+# published arm's directory.
+if [ "$WEIGHT_DECAY" != "0.01" ]; then
+  NAME="${NAME}_wd${WEIGHT_DECAY}"
+fi
 if [ "$NO_DESTRUCTIVE_NEGATIVES" = "1" ]; then
   NAME="${NAME}_nodestructive"
 fi
@@ -100,6 +111,7 @@ python scripts/train_contrastive.py \
   --per_device_eval_batch_size 16 \
   --gradient_accumulation_steps 4 \
   --learning_rate 3e-5 \
+  --weight_decay "$WEIGHT_DECAY" \
   --num_train_epochs 5 \
   --fp16 \
   --save_steps 200 --eval_steps 200 --evaluation_strategy steps \
