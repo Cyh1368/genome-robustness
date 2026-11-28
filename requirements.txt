@@ -1,0 +1,38 @@
+# Frozen environment for milestones M1 (CARD pipeline + variant generators)
+# and M2 (DNABERT-2 baseline fine-tuning) on Bouchet.
+#
+# Install torch first from the CUDA 12.4 index, then this file:
+#   pip install --no-cache-dir torch==2.5.1 --index-url https://download.pytorch.org/whl/cu124
+#   pip install --no-cache-dir -r requirements.txt
+#
+# Pins are deliberate:
+#   numpy 1.24.4      scikit-learn 1.2.2 wheels are built against NumPy 1.x and
+#                     raise a binary-incompatibility error under NumPy 2.0.
+#   transformers 4.29.2 / tokenizers 0.13.3
+#                     DNABERT-2's official finetune/train.py uses the
+#                     transformers-4.29 Trainer/TrainingArguments API, and
+#                     transformers 4.29.2 requires tokenizers>=0.11.1,<0.14.
+#   huggingface-hub 0.19.4
+#                     held below 0.26, which removed cached_download(); kept for
+#                     safety with the transformers 4.29 import path.
+#   setuptools <81   setuptools >= 81 dropped pkg_resources, which accelerate
+#                     0.20.3 imports; without this pin `import accelerate` fails.
+#   pyarrow 14.0.2    datasets 2.12.0 uses pa.PyExtensionType, which pyarrow 17
+#                     removed; a newer pyarrow makes `import evaluate` fail.
+#   biopython 1.85    cp39 wheels available; used by the CARD/genome parsers.
+setuptools<81
+pyarrow==14.0.2
+numpy==1.24.4
+scipy==1.10.1
+pandas==1.5.3
+huggingface-hub==0.19.4
+datasets==2.12.0
+transformers==4.29.2
+tokenizers==0.13.3
+peft==0.3.0
+accelerate==0.20.3
+evaluate==0.4.0
+scikit-learn==1.2.2
+einops==0.6.1
+omegaconf==2.3.0
+biopython==1.85

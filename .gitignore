@@ -6,5 +6,18 @@
 # AI Agent overrides (optional, keep CLAUDE.md tracked for teams)
 CLAUDE.md
 AGENTS.md
+
+# Python caches
 __pycache__/
 *.py[cod]
+
+# Rebuildable artifacts -- never commit these (see scripts/bootstrap_env.sbatch
+# and scripts/stage_card_dnabert2.sbatch for how to regenerate them).
+.venv/
+.venv_probe/
+.cache/
+DNABERT_2/
+data/
+logs/
+outputs/
+*.pyc

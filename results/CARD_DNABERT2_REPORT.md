@@ -106,13 +106,43 @@ The training log is `logs/card-dnabert2-32221728.out`. It records the epoch-by-e
 
 ## Reproduction
 
-From the cluster project directory:
+The full, currently-verified procedure lives in
+[REPRODUCE.md](REPRODUCE.md). In short, from the cluster project directory:
 
 ```bash
-source .venv/bin/activate
-sbatch scripts/stage_card_dnabert2.sbatch
-# Submit the GPU script after staging completes successfully.
-sbatch --partition=gpu --gres=gpu:a5000:1 scripts/run_card_dnabert2.sbatch
+git clone https://github.com/MAGICS-LAB/DNABERT_2.git DNABERT_2
+git -C DNABERT_2 checkout f25bed9ee20db966dff39e5c1571249d04e36404
+sbatch --wait scripts/bootstrap_env.sbatch          # .venv + HF weights + attention patch
+sbatch --wait scripts/stage_card_dnabert2.sbatch    # data/card_amr_binary/{train,dev,test}.csv
+sbatch --dependency=afterok:<staging_job_id> scripts/run_card_dnabert2.sbatch
 ```
 
-For a dependent submission, use `--dependency=afterok:<staging_job_id>`. Before submitting a new GPU run, compare current Slurm start estimates across compatible GPU partitions as the estimates can change.
+The environment build and the dataset build are now separate jobs; the staging
+script no longer installs packages. Before submitting a new GPU run, compare
+current Slurm start estimates across compatible GPU partitions
+(`sbatch --test-only ...`) as the estimates can change. The committed default is
+`gpu_h100`; to repeat this report's exact hardware, override with
+`--partition=gpu --gres=gpu:a5000:1`.
+
+### Independent re-run (2026-11-28)
+
+Milestones M1 and M2 were rebuilt from a bare clone and re-run. The dataset
+reproduced exactly (4,401 / 943 / 944 CARD positives with balanced controls) and
+all variant-generator invariants held. The model reproduced within run-to-run
+variance rather than bit-for-bit:
+
+| Metric | Re-run (job 34909977, H100, 5 m 15 s) | This report (job 32221728, A5000, 10 m 22 s) |
+| --- | ---: | ---: |
+| Accuracy | 0.9460 | 0.9566 |
+| Macro F1 | 0.9459 | 0.9565 |
+| Matthews correlation | 0.8930 | 0.9145 |
+| Test loss | 0.1676 | 0.1520 |
+| Selected checkpoint | `checkpoint-600` @ epoch 2.18 | `checkpoint-600` @ epoch 2.18 |
+
+The split *sizes* are fixed by the CARD counts and match exactly, but
+`prepare_card_dataset.py` shuffles the control pool before the ARO terms on one
+shared `random.Random(42)`, so split *membership* depends on the deduplicated
+control count, which in turn depends on the four RefSeq assemblies being
+byte-identical. Treat about ±1 point of macro-F1 as this baseline's
+reproduction noise floor, and archive `data/card_amr_binary/` if a later
+milestone needs this exact test set. See REPRODUCE.md for details.
