@@ -103,6 +103,9 @@ sbatch --wait scripts/run_card_dnabert2.sbatch      # verifies checksums, then t
 
 - Single seed. The proposal specifies three; the seed replicates are scheduled for
   M9, not here.
-- 512-token truncation. Median CARD gene is 861 nt, which is ~144 6-mer tokens, so
-  truncation is not lossy for most sequences, but the longest genes are clipped and
-  their flip rates are measured on a truncated view of the sequence.
+- 512-token truncation, quantified. DNABERT-2 is a variable-length BPE over DNA k-mers
+  (4,096 entries, 0.2153 tokens/nt on this split, mean token 4.64 nt), so the median 861-nt CARD
+  gene is **~185 tokens**, not the ~144 a fixed 6-mer assumption gives. Measured over the frozen
+  test split, **6 of the 1,863 valid-CDS genes exceed 512 tokens** (517–552 tokens) and are
+  clipped; their flip rates are measured on a truncated view of the sequence. The other 1,857 are
+  unaffected.

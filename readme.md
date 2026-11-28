@@ -19,27 +19,28 @@ sequences.
 ## Status
 
 Milestones M1–M7 (the proposal's numbered milestones) and M8–M13 (its expected-results and
-ablation analyses) are complete. Each has its own report at the repository root with method,
-findings, deviations from the proposal, and whether the expected result appeared — start at
-[MILESTONES.md](MILESTONES.md). Commands, timings and the load-bearing environment pins are in
-[REPRODUCE.md](REPRODUCE.md).
+ablation analyses) are complete. **[milestones.md](milestones.md)** states the question each
+milestone asked and the answer it got, with every number re-extracted from the result JSONs. Each
+milestone also has a full report — method, findings, deviations from the proposal, and whether the
+expected result appeared — in [`milestone reports/`](milestone%20reports/). Commands, timings and
+the load-bearing environment pins are in [REPRODUCE.md](REPRODUCE.md).
 
 | Milestone | What | Report |
 | --- | --- | --- |
-| M1 | CARD data pipeline + codon variant generators | `M1_DATA_PIPELINE_REPORT.md` |
-| M2 | DNABERT-2 baseline, macro-F1 0.9666 | `M2_DNABERT2_BASELINE_REPORT.md` |
-| M2.5 | Determinism fix + frozen canonical split (SHA256) | `M2_5_FROZEN_DATASET_REPORT.md` |
-| M3 | Robustness harness; baseline fragility | `M3_ROBUSTNESS_REPORT.md` |
-| M4 | Minimum flip distance under synonymous edits | `M4_FLIP_DISTANCE_REPORT.md` |
-| M5 | Contrastive fine-tuning (InfoNCE + CE) | `M5_CONTRASTIVE_REPORT.md` |
-| M6 | Hard-positive mining | `M6_HARD_POSITIVES_REPORT.md` |
-| M7 | Nucleotide Transformer v2 second backbone | `M7_NT_BASELINE_REPORT.md` |
-| M8 | Three-seed replicates of every headline | `M8_SEED_REPLICATES_REPORT.md` |
-| M9 | Destructive-negative ablation | `M9_ABLATION_REPORT.md` |
-| M10 | Codon-position sensitivity + integrated gradients | `M10_CODON_POSITION_REPORT.md` |
-| M11 | UMAP of genes with their variants, before/after | `M11_EMBEDDING_MAPS_REPORT.md` |
-| M12 | Case study: the codon behind a single-edit flip | `M12_CASE_STUDY_REPORT.md` |
-| M13 | λ and edit-rate dose-response on test metrics | `M13_HYPERPARAMETER_REPORT.md` |
+| M1 | CARD data pipeline + codon variant generators | `milestone reports/M1_DATA_PIPELINE_REPORT.md` |
+| M2 | DNABERT-2 baseline, macro-F1 0.9666 | `milestone reports/M2_DNABERT2_BASELINE_REPORT.md` |
+| M2.5 | Determinism fix + frozen canonical split (SHA256) | `milestone reports/M2_5_FROZEN_DATASET_REPORT.md` |
+| M3 | Robustness harness; baseline fragility | `milestone reports/M3_ROBUSTNESS_REPORT.md` |
+| M4 | Minimum flip distance under synonymous edits | `milestone reports/M4_FLIP_DISTANCE_REPORT.md` |
+| M5 | Contrastive fine-tuning (InfoNCE + CE) | `milestone reports/M5_CONTRASTIVE_REPORT.md` |
+| M6 | Hard-positive mining | `milestone reports/M6_HARD_POSITIVES_REPORT.md` |
+| M7 | Nucleotide Transformer v2 second backbone | `milestone reports/M7_NT_BASELINE_REPORT.md` |
+| M8 | Three-seed replicates of every headline | `milestone reports/M8_SEED_REPLICATES_REPORT.md` |
+| M9 | Destructive-negative ablation | `milestone reports/M9_ABLATION_REPORT.md` |
+| M10 | Codon-position sensitivity + integrated gradients | `milestone reports/M10_CODON_POSITION_REPORT.md` |
+| M11 | UMAP of genes with their variants, before/after | `milestone reports/M11_EMBEDDING_MAPS_REPORT.md` |
+| M12 | Case study: the codon behind a single-edit flip | `milestone reports/M12_CASE_STUDY_REPORT.md` |
+| M13 | λ and edit-rate dose-response on test metrics | `milestone reports/M13_HYPERPARAMETER_REPORT.md` |
 
 ## What was found
 
@@ -138,7 +139,7 @@ improve. Reported as a selection failure rather than quietly re-selected post ho
 ## Corrections that changed published numbers
 
 Seven, all invisible to the code that produced them, all in `history.md` and
-described with their recurring shape in `MILESTONES.md`:
+described with their recurring shape in `milestones.md`:
 
 1. `list(set(controls))` made dataset membership depend on CPython's randomised string
    hash. A 1.0-point difference in a published macro-F1 was entirely this.

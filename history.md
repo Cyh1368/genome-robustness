@@ -327,3 +327,58 @@ computed value of the same quantity (18x apart, and 2.8x apart); asserting on a 
 property rather than a value (exact nucleotide parity, zero stop codons, cluster count against a
 published artifact); and running a small sanity case whose answer I could compute by hand
 (`is_transition`, the k-mer mapping, the impossible `pos2_syn` cell).
+
+---
+
+## Documentation consolidation: `milestones.md` and a numbers audit
+
+Task: add a root `milestones.md` stating each milestone's question and answer, and move the
+per-milestone reports into `milestone reports/`.
+
+**A name collision had to be resolved, not ignored.** The repository already had `MILESTONES.md`.
+On a case-insensitive checkout (macOS, Windows) `milestones.md` and `MILESTONES.md` are the same
+file, so keeping both would have silently broken one of them for anyone who cloned on a laptop.
+`MILESTONES.md` was merged into `milestones.md` -- its three-arms table, the M4/M5 -> M6 dependency
+correction, and the full contamination-control list -- and removed. All references in `readme.md`,
+`REPRODUCE.md` and `INVALIDATION_missense_recode.md` were repointed.
+
+**Writing the index turned into an audit, because the point of the document was that its numbers
+were true.** Every figure was re-extracted from the result JSONs rather than copied from the
+reports, which surfaced five places where prose had drifted from the artifacts:
+
+1. **`tokens/nt` was 0.2123 in two documents and matches no artifact.** The artifacts record 0.2078
+   (40-gene IG sample) and 0.2153 (500-gene probe); measured over all 1,888 test rows it is
+   **0.2153** (0.2154 over valid CDS), mean token **4.64 nt**. The 0.2123 looks like a mean of two
+   samples that was never recomputed from either.
+2. **Test counts were wrong in two documents.** `milestones.md` said 38, `REPRODUCE.md` said 22; the
+   suite prints **74** checks. Both were written from memory at different times and neither was
+   counted.
+3. **`pos2_syn` was described as "0%" and "does not exist", which is nearly right and slightly
+   false.** Recomputing over the full split gave 0.14% position-2 synonymous options, contradicting
+   a claim stated as an absolute. Enumerating the genetic code found the reason: the only codon pair
+   differing solely at position 2 that preserves its encoding is **TAA <-> TGA, both stop**. Within
+   sense codons it genuinely does not exist; the 0.14% is terminal and internal stop codons. The
+   claim is now stated exactly, and it is stronger than the vague version.
+4. **The M10 feasibility denominator was 1,900; the artifacts say 1,861/1,863.** While fixing it,
+   the "~28 vs ~600 options per gene" became measured: **29.4 vs 615.4**, a 21x scarcity, and 11
+   genes cannot supply 40 position-3 edits against 1,477 that cannot supply 40 position-1 ones.
+5. **M2's truncation note assumed a fixed 6-mer tokenizer** ("861 nt is ~144 tokens"). DNABERT-2 is
+   variable-length BPE, so the median gene is ~185 tokens. Tokenizing all 1,888 rows quantified the
+   truncation that three reports described only qualitatively: **6 valid-CDS genes exceed 512 tokens**
+   (517-552) and are clipped.
+
+**One scare that was not a bug.** Baseline and contrastive flip-distance both report median 8.0 and
+mean 7.723, which looks like a copied array. The histograms are genuinely different (382 vs 354
+flips, different shapes); the means are 7.7225 and 7.7232 and coincide at three decimals. Checked
+before believing it either way.
+
+**And one apparent contradiction between reports that was a sampling artifact.** M7 recorded "0/400
+sampled rows truncated" while M2/M3 describe truncation as real. Both are true: the 6 long genes are
+1,888 rows deep in a 400-row sample (~28% chance of missing all six), and M7's line was about NT v2's
+tokenizer anyway. M7 now carries a scope note saying the claim must not be generalised across
+tokenizers.
+
+The shape is the same as the seven code corrections, one level up: **numbers transcribed between
+documents drift, and only re-deriving them from the artifact that produced them detects the drift.**
+Every one of the five above was plausible enough to survive reading. None would have been caught by
+re-reading the prose.

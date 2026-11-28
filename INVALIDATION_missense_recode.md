@@ -3,7 +3,8 @@
 Raised: 2026-11-28, by the project owner. Confirmed same day.
 Status: **fix implemented, all affected experiments being rerun** (see *Rerun status* at the end).
 Affected code: `scripts/variants.py::missense_recode`
-Affected reports: M1, M3, M5, M6, M7, `readme.md`, `MILESTONES.md`
+Affected reports: M1, M3, M5, M6, M7, `readme.md`, and the milestone index (then
+`MILESTONES.md`, now [`milestones.md`](milestones.md))
 
 ## What was claimed
 
@@ -15,7 +16,7 @@ repeated in five reports:
 > positions and change the same number of codons; the only difference is whether the
 > amino acid changes.
 
-and in `M3_ROBUSTNESS_REPORT.md`:
+and in `milestone reports/M3_ROBUSTNESS_REPORT.md`:
 
 > `missense_recode` edits exactly the same codon positions under the same seed as
 > `synonymous_recode`; the only difference is whether the amino acid changes.
@@ -139,7 +140,7 @@ identical in positions *and* identical in nucleotides changed — exact, not app
 | 1 | Fix `missense_recode`; per-condition edit size; edit-size warning; new tests | **done** — exact parity verified on 9,315 test pairs and all 8,637 train rows |
 | 2 | Re-evaluate DNABERT-2 and NT v2 baselines with the corrected generator | **done** — jobs 34954250, 34954231 |
 | 3 | Re-run λ/p sweep → retrain M5 → retrain M6 → re-evaluate both arms → `compare_arms` | **done** — sweep 34953658, training 34957051/34957422, evals 34957053/54/34957423/24, comparison 34960426 |
-| 4 | Correct M1, M3, M5, M6, M7, `readme.md`, `MILESTONES.md` | **done** |
+| 4 | Correct M1, M3, M5, M6, M7, `readme.md`, and the milestone index | **done** |
 
 No re-mine is needed for M6: `mine_hard_positives.py` generates only synonymous
 positives, which are unaffected.

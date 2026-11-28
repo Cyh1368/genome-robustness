@@ -42,6 +42,13 @@ per-nucleotide one**. The longest test sequence (2496 nt) is ~427 tokens, so
 pointless — and expensive, since attention is quadratic in sequence length. The
 whole milestone ran at 512 in 17 minutes.
 
+> **Scope note, added after the fact.** The "0/400 sampled rows truncated" line is about **NT v2's
+> tokenizer** and a 400-row sample; it does not mean no gene is long enough to truncate. Measured
+> over the full split with **DNABERT-2's** tokenizer, 6 of the 1,863 valid-CDS genes exceed 512
+> tokens (517–552) and are clipped — see `M2_DNABERT2_BASELINE_REPORT.md`. A 400-row sample drawn
+> from 1,888 has roughly a 28% chance of missing all 6, so the two observations are consistent, but
+> the sampling was unlucky and the claim should not be generalised across tokenizers.
+
 Worth stating explicitly because it nearly wasn't: the assumption was wrong, it was
 load-bearing for the resource plan, and it survived precisely because the script
 printed the ratio instead of trusting the model card.

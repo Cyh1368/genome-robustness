@@ -7,7 +7,8 @@ M6 hard-positive mining · M7 Nucleotide Transformer v2 baseline.
 Everything below was re-run end to end on Bouchet on 2026-11-27/28 from a bare
 `git clone`. Nothing outside this repository is required except network access
 and a Slurm allocation. Per-milestone findings and deviations from the proposal are
-in the `M*_REPORT.md` files at the repository root; this file is the commands.
+in the reports under `milestone reports/`, indexed with their answers in
+[`milestones.md`](milestones.md); this file is the commands.
 
 ## What is tracked here and what is not
 
@@ -80,8 +81,9 @@ sbatch --wait scripts/verify_card_m1.sbatch
 ```
 
 Runs `audit_card_frames.py`, `audit_frames.py` and `test_variants.py`.
-Reference output is committed as
-[`results/CARD_M1_VERIFICATION_34909975.txt`](results/CARD_M1_VERIFICATION_34909975.txt).
+Reference output on the frozen split is committed as
+[`results/CARD_M1_VERIFICATION_FROZEN.txt`](results/CARD_M1_VERIFICATION_FROZEN.txt)
+(the pre-freeze run is kept as `results/CARD_M1_VERIFICATION_PREFREEZE_34909975.txt`).
 
 ## Step 5 — fine-tune (milestone M2)
 
@@ -129,7 +131,10 @@ Model, milestone M2 — **within run-to-run variance, not bit-identical**:
 | Best checkpoint | `checkpoint-600` @ epoch 2.18 | `checkpoint-600` @ epoch 2.18 | same |
 | Wall time | 5 m 15 s | 10 m 22 s | — |
 
-Raw metrics: [`results/card_amr_binary_dnabert2_eval_h100_34909977.json`](results/card_amr_binary_dnabert2_eval_h100_34909977.json).
+Raw metrics: [`results/card_amr_binary_dnabert2_eval_PREFREEZE_34909977.json`](results/card_amr_binary_dnabert2_eval_PREFREEZE_34909977.json)
+— preserved under its pre-freeze name because the comparison in this table is the one that was
+invalidated below. The canonical M2 evaluation on the frozen split is
+[`results/card_amr_binary_dnabert2_eval_FROZEN_v1.json`](results/card_amr_binary_dnabert2_eval_FROZEN_v1.json).
 
 **Correction (2026-11-28): the difference above was not run-to-run variance.**
 Investigating it found that `prepare_card_dataset.py` built the control pool with
@@ -308,7 +313,7 @@ returns `hidden_states` as a single `(B, L, H)` tensor, so `[-1]` selects the la
 `hidden_states[-1]` on the bare tensor *is* the bug.
 
 ```bash
-python scripts/test_eval_metrics.py     # 22 tests, no model needed
+python scripts/test_eval_metrics.py     # 74 checks, no model needed
 ```
 
 ## Environment pins that are load-bearing

@@ -13,22 +13,27 @@ worth answering anyway.
 
 Two structural facts, established by enumeration before any model ran.
 
-**`pos2_syn` does not exist.** No amino acid has two codons differing only at position 2.
-"Sensitivity to a harmless edit at codon position 2" is not a measurable quantity. The
+**`pos2_syn` does not exist for any amino acid.** Across the whole standard genetic code there are
+exactly **two** codon pairs differing only at position 2 that encode the same thing: **TAA ↔ TGA,
+both stop**. "Sensitivity to a harmless edit at codon position 2" is therefore not a measurable
+quantity inside a sense codon; the only place it occurs is a gene's terminal stop codon. The
 proposal's "first two positions versus the third" cannot be run as stated: the fully specified
 comparison is missense across all three positions, and synonymous can be compared only between
 positions 1 and 3. `scripts/codon_position_probe.py` records that cell as empty with a reason
 rather than dropping it — a table that quietly omitted it would let a reader think it was
 merely unmeasured.
 
-**Synonymous single-nucleotide options are 95.7% position 3** (4.3% position 1, 0% position 2,
-over 50 frozen-test genes). So "flipping edits sit at position 3" is true before it is measured.
-Everything below is expressed as an enrichment or a paired difference for that reason.
+**Synonymous single-nucleotide options are 95.4% position 3** (4.6% position 1, 0.01% position 2 —
+residual internal stops; measured over all 1,888 frozen-test rows, 1,216,196 sense codons; the
+50-gene probe subset gives 95.7/4.3). So "flipping edits sit at position 3" is true before it is
+measured. Everything below is expressed as an enrichment or a paired difference for that reason.
 
 ## Measurement 1: integrated gradients — flat, and nearly uninformative
 
-DNABERT-2 turned out to be a **k-mer tokenizer**, not per-nucleotide: 0.2123 tokens/nt, a
-4096-entry variable-length BPE, identical for the base and fine-tuned models.
+DNABERT-2 turned out to be a **k-mer tokenizer**, not per-nucleotide: **0.2153 tokens/nt** measured
+over all 1,888 frozen-test rows (0.2154 over the valid-CDS subset; the per-artifact samples give
+0.2078 on the 40-gene IG sample and 0.2153 on the 500-gene probe sample), a 4096-entry
+variable-length BPE with mean token **4.64 nt**, identical for the base and fine-tuned models.
 `ATGGCTTTTAAG` → `['ATG', 'GCTTTTAA', 'G']`.
 
 IG magnitudes are flat across codon positions — baseline pos1/pos2/pos3 = 0.068395 / 0.068730 /
@@ -146,10 +151,12 @@ sbatch scripts/run_m10c_power.sbatch       # multi-edit probe + paired tests
 
 ## Caveats
 
-- **`pos1_syn` feasibility is the binding constraint** and it is reported, not hidden: 517 of
-  1,900 genes cannot supply 20 position-1 synonymous edits, and 1,477 of 1,900 cannot supply 40.
-  The N=40 comparison therefore rests on 386 genes, a biased subset of longer sequences. N=20
-  with 1,344 genes is the primary result.
+- **`pos1_syn` feasibility is the binding constraint** and it is reported, not hidden: **517 of the
+  1,861 genes tried cannot supply 20 position-1 synonymous edits, and 1,477 of 1,863 cannot supply
+  40** — against only 11 genes unable to supply 40 position-3 edits. Measured over the frozen test
+  split the code offers **29.4 position-1 synonymous options per gene versus 615.4 at position 3**,
+  a 21× scarcity. The N=40 comparison therefore rests on 386 genes, a biased subset of longer
+  sequences. **N=20 with 1,344 genes is the primary result.**
 - **Absolute flip rates are low** (0.8%–2.6% at 20 edits) against M3's 7.6% at ~97 edits. The
   probe is measuring the lower tail of the dose-response, where effects are small in absolute
   terms even when statistically solid.
