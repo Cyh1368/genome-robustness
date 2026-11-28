@@ -42,35 +42,48 @@ random-substitution control, with no protein guarantee at all, flips 0.0565, and
 Nucleotide Transformer the control flips *more* than the synonymous set. Fragility to
 synonymy is real but partly indistinguishable from fragility to edits.
 
-**There is weak genetic-code structure, and it is measurable once the comparison is
-size-matched.** `missense_recode` edits the same codon positions under the same seed,
-so MFR − SFR (+0.049) and the missense/synonymous embedding shift ratio (1.34) are
-interpretable in a way the proposal's DFR and destructive/synonymous ESR are not.
+**There is no detectable genetic-code structure at matched edit size.** This was the
+project's most-cited finding and it is retracted. `missense_recode` — the control meant
+to isolate "did the amino acid change?" — was putting a premature stop codon into 95.1%
+of its copies and changing 2.08x as many nucleotides as the synonymous positive, so the
+reported MFR − SFR of +0.049 was measuring edit size and stop codons, not protein
+consequence. Corrected, MFR − SFR is −0.0161 [−0.0454, +0.0276] for DNABERT-2 and
++0.0060 [−0.0113, +0.0356] for NT v2: both span zero, and the two models disagree in
+sign. The decisive check needed no retraining — purely *silent* recodings reach SFR
+0.2907 at 195 nt, more than double the 0.1247 MFR that was being credited to
+protein-awareness. Full account in `INVALIDATION_missense_recode.md`.
 
 **Worst case is far closer than typical case.** 20.5% of test genes flip within 12
 synonymous edits under greedy search, versus 0.75% for 12 random synonymous edits — a
 27x gap. Random recodings, which is what SFR samples, badly understate closeness to
-the boundary.
+the boundary. This result is untouched by the correction: the flip search explores
+synonymous edits only.
 
-**Contrastive training works, within limits.** SFR 0.0758 → 0.0383 (paired CI excludes
-zero), macro-F1 0.9666 → 0.9698, and the missense/synonymous embedding shift ratio
-doubles to 2.68. But the gain is *scale-local*: at p=0.05 and p=0.1 there is no
-benefit at all. And the intended headline — that MFR − SFR widens — is **not
-statistically established**; its paired CI includes zero.
+**Contrastive training reduces synonymous fragility.** SFR 0.0758 → 0.0383 (paired CI
+excludes zero) and macro-F1 0.9666 → 0.9698. The gain is *scale-local*: at p=0.05 and
+p=0.1 there is no benefit at all. The arm figures above predate the missense correction
+and the models are being retrained with clean negatives; the retracted claim that the
+missense/synonymous embedding shift ratio "doubles to 2.68" is withdrawn, as is the
+intended headline that MFR − SFR widens. The surviving question for the corrected arms
+is whether contrastive training can *create* the amino-acid discrimination the baseline
+lacks.
 
 **Hard-positive mining helps the worst-case metric and nothing else clearly.** It is
 the only arm that significantly reduces the fraction of genes flippable within 12
 edits (−3.2 points), which is what the proposal predicted mining would improve. It
 costs 0.95 macro-F1 points, and it makes small-edit robustness significantly *worse*.
-Its advantage over random positives is inside the noise.
+Its advantage over random positives is inside the noise. Being re-measured with clean
+negatives.
 
-**The findings replicate on a second backbone.** NT v2 gives SFR 0.0772 vs 0.0758 and
-MFR 0.1200 vs 0.1247 — so this is about the task and this model family, not about
-DNABERT-2.
+**Fragility replicates on a second backbone; the null does too.** NT v2 gives SFR
+0.0772 vs 0.0758 — agreement to 0.14 points on the metric that never depended on the
+broken control. Corrected MFR is 0.0832 vs 0.0597, so the models agree closely on
+synonymous sensitivity and differ on response to edit magnitude. Both agree that
+neither distinguishes protein-changing from protein-preserving edits at matched size.
 
 ## Corrections that changed published numbers
 
-Three, all invisible to the code that produced them, all in `history.md`:
+Four, all invisible to the code that produced them, all in `history.md`:
 
 1. `list(set(controls))` made dataset membership depend on CPython's randomised string
    hash. A 1.0-point difference in a published macro-F1 was entirely this.

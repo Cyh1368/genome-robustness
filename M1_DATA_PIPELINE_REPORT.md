@@ -34,7 +34,7 @@ DNA."
 | generator | edit | protein | role |
 |---|---|---|---|
 | `synonymous_recode(s, p, rng)` | swap ~p of recodable codons for a synonym | **identical** | positive / SFR |
-| `missense_recode(s, p, rng)` | same positions, same seed, force a *different* amino acid | different | matched destructive control |
+| `missense_recode(s, p, rng, reference)` | same positions, same seed, same per-codon edit distance, force a *different* amino acid, never a stop | different | matched destructive control |
 | `frameshift(s, rng)` | delete one interior nucleotide | ruined downstream | DFR |
 | `nonsense(s, rng)` | rewrite one codon to a stop | truncated | DFR |
 | `random_substitute(s, p, rng)` | random nucleotide substitutions | unconstrained | null control |
@@ -68,7 +68,13 @@ valid positives. Variant invariants over 500 sequences at p=0.3: **all hold**.
 
 - `synonymous_recode` preserves length and the exact translated protein in every
   case.
-- `missense_recode` changes the protein at every edited codon.
+- `missense_recode` changes the protein at every edited codon, introduces **no**
+  premature stop, and changes **exactly** as many nucleotides as the synonymous
+  positive it was given as `reference`. All three are asserted in
+  `scripts/test_eval_metrics.py`, on both a short fixture and a realistic-length gene;
+  the second and third were not tested until 2026-11-28, and their absence is why a
+  control that was 95% nonsense and 2.08x oversized passed for the whole project.
+  See `INVALIDATION_missense_recode.md`.
 - `frameshift` deletes exactly one nucleotide and changes the protein.
 - `nonsense` preserves length, introduces a stop, and shortens the protein —
   mean protein retained 39.9%.
@@ -95,10 +101,21 @@ repository's tables is the measured one.
    of the measurement. But a synonymous recoding at p=0.3 changes ~98 nucleotides
    while a frameshift changes exactly 1 — a ~30x mismatch in edit size. A model can
    satisfy "DFR high, SFR low" purely by detecting edit *size*, which is not
-   biology and not robustness. `missense_recode` is edited at the same codon
-   positions under the same seed as `synonymous_recode`, so the pair differs *only*
-   in whether the amino acid changes. That makes MFR − SFR an interpretable
-   contrast where DFR vs. SFR is not. See `M3_ROBUSTNESS_REPORT.md`.
+   biology and not robustness. `missense_recode` is meant to be edited at the same
+   codon positions under the same seed as `synonymous_recode`, so the pair differs
+   *only* in whether the amino acid changes. That would make MFR − SFR an
+   interpretable contrast where DFR vs. SFR is not.
+
+   **The critique of DFR stands; the implementation that was supposed to fix it did
+   not, for most of this project.** Matching the number of *codons* edited does not
+   match the number of *nucleotides* edited, and excluding stop codons was never
+   done — so the first version reproduced the very confound it was written to remove,
+   at 2.08x, and added premature stops on top. It is now correct: the positive is
+   passed in as `reference` and each edited codon is forced to the Hamming distance
+   the reference used there, which is achievable 100% of the time. Ironically the
+   argument that motivated the metric — that flip rates are only comparable at equal
+   edit size — is exactly the argument that later invalidated it. See
+   `INVALIDATION_missense_recode.md` and `M3_ROBUSTNESS_REPORT.md`.
 2. **Per-ARO cap of 20 positives.** Not specified in the proposal; added after
    counting family sizes in the raw file.
 3. **Negatives from four genomes rather than one.** The proposal did not specify.
