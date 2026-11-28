@@ -122,3 +122,37 @@ pool and assert that `hidden_states[-1]` on the bare tensor *is* the bug.
 The lesson worth keeping: the failure produced plausible numbers of the right
 shape at every stage. Nothing raised. The only reason it surfaced is that two
 independent scripts computed the same quantity and were compared.
+
+## M5 / M6 / M7 complete
+
+Three arms evaluated on the frozen test split with identical variant seeds, so the
+comparison is paired (`scripts/compare_arms.py`):
+
+| metric (p=0.3) | baseline | +contrastive | +hard positives |
+|---|---|---|---|
+| macro-F1 | 0.9666 | 0.9698 | 0.9603 |
+| SFR | 0.0758 | 0.0383 | 0.0347 |
+| paired Δ SFR | — | −0.0375 [−0.0525,−0.0156] | −0.0411 [−0.0566,−0.0192] |
+| MFR | 0.1247 | 0.1210 (ns) | 0.1215 (ns) |
+| ESR missense/syn | 1.340 | 2.680 | 2.670 |
+| flipped within 12 edits | 0.2050 | 0.1836 (ns) | 0.1728 (Δ −0.032 [−0.087,−0.003]) |
+
+Things that did not go as planned, and are reported as such:
+
+- **MFR − SFR widening is not statistically established.** Point estimate 0.049 → 0.083,
+  but the paired CI on that derived quantity is [−0.0173, +0.0688]. It was going to be
+  the headline.
+- **The gain is scale-local.** No benefit at p=0.05 or p=0.1; the hard arm is
+  significantly *worse* at p=0.05 (+0.0044 [0.0013, 0.0069]).
+- **Mining is not "better".** It is the only arm that significantly improves the
+  worst-case flip fraction, but it costs 0.95 macro-F1 points and its margin over
+  random positives is inside the noise.
+- **`frac_hard_beats_random` is a self-fulfilling statistic.** With K=32 candidates the
+  null expectation for "best of 32 beats candidate 0" is 31/32 = 0.96875; observed
+  0.96943. Only the shift *magnitude* (2.0x) is informative.
+- **M7 refined M3.** NT v2's DFR is 0.0375 against DNABERT-2's 0.0023, so DFR is not
+  the noise M3 implied -- informative across models, misleading within one.
+
+Contamination controls held: the λ/p sweep ran entirely with `--no_test_eval` and
+selected on dev loss; the miner refuses `--split test`; each arm has its own output
+directory and result filenames; every GPU job starts with a checksum verify.

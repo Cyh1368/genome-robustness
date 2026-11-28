@@ -1,11 +1,13 @@
-# Reproducing milestones M1 and M2
+# Reproducing milestones M1–M7
 
-Milestone M1 (Oct 24): CARD data pipeline and codon-level variant generators.
-Milestone M2 (Oct 27): DNABERT-2 baseline fine-tuned on CARD with a macro-F1.
+M1 CARD pipeline and variant generators · M2 DNABERT-2 baseline · M2.5 frozen split ·
+M3 robustness harness · M4 minimum flip distance · M5 contrastive fine-tuning ·
+M6 hard-positive mining · M7 Nucleotide Transformer v2 baseline.
 
 Everything below was re-run end to end on Bouchet on 2026-11-27/28 from a bare
 `git clone`. Nothing outside this repository is required except network access
-and a Slurm allocation.
+and a Slurm allocation. Per-milestone findings and deviations from the proposal are
+in the `M*_REPORT.md` files at the repository root; this file is the commands.
 
 ## What is tracked here and what is not
 
@@ -213,6 +215,101 @@ changing it:
   as `synonymous_recode` under the same seed) and is what conclusions rest on.
   `random_substitute` is *not* a destructive control: it changes one nucleotide
   per site, so many of its edits are themselves synonymous.
+
+## Milestone M4 — minimum flip distance
+
+```bash
+sbatch --wait scripts/run_card_flip_distance.sbatch
+# override: BUDGET=20 TAG=... MODEL_PATH=outputs/...
+```
+
+Greedy DeepFool-style search over synonymous-only codon substitutions
+(`scripts/flip_distance.py`). Reports `candidate_coverage_per_step` so the greedy
+approximation is auditable; reported distances are **upper bounds** on the true
+minimum. Uses logits only, so it is unaffected by the embedding-pooling bug below.
+Takes ~7 min on one H100 for the full test split at budget 12.
+
+## Milestone M5 — contrastive fine-tuning
+
+Two stages, deliberately separate, because selection must not see the test split:
+
+```bash
+sbatch --wait scripts/sweep_card_contrastive.sbatch   # 6 configs, all --no_test_eval
+sbatch --wait scripts/run_card_contrastive.sbatch     # reads test.csv once, here
+```
+
+The sweep writes `results/contrastive_sweep_selection.json` (selected on `dev_loss`),
+and the final run reads λ / p / τ from it unless overridden with
+`--export=ALL,LAMBDA_CON=...,RECODING_P=...`. Do not point the final run at a
+configuration that was not selected on dev — that is tuning on the test split.
+
+`scripts/train_contrastive.py` is a fork of the vendored `DNABERT_2/finetune/train.py`
+kept in-repo, because the clone is pinned and gitignored. Two non-obvious settings:
+
+* `remove_unused_columns=False` is forced. The Trainer default inspects the model
+  forward signature and silently deletes `a_ids`/`p_ids`/`n_ids`/`con_mask`.
+* `output_hidden_states` is requested only when the contrastive term needs it.
+  Requesting it always makes 4.29's `prediction_step` treat *every* non-loss output
+  as "logits", so eval predictions become the pair (logits, hidden_states).
+
+## Milestone M6 — hard-positive mining
+
+```bash
+sbatch --wait scripts/mine_card_hard_positives.sbatch          # train split only
+sbatch --wait --export=ALL,LAMBDA_CON=1.0,RECODING_P=0.5,TEMPERATURE=0.1, \
+       HARD_POSITIVES=$PWD/data/mined/train_hard_p0.5.tsv \
+       scripts/run_card_contrastive.sbatch
+```
+
+`scripts/mine_hard_positives.py` rejects `--split test` outright. It imports
+`encode` from `eval_robustness` rather than reimplementing it, so shift magnitudes are
+comparable to M3's — that shared definition is what exposed the pooling bug.
+`run_card_contrastive.sbatch` refuses a mined file whose `recoding_p` differs from the
+training p.
+
+`bash scripts/run_arms_dag.sh` submits the whole baseline/contrastive/hard comparison
+as one dependency-chained DAG from a clean state. It is not idempotent.
+
+## Comparing arms
+
+```bash
+python scripts/compare_arms.py \
+  --baseline results/robustness_dnabert2_card_test.json \
+  --arm contrastive=results/robustness_contrastive_card_test.json \
+  --arm hard=results/robustness_hard_card_test.json \
+  --out results/arm_comparison.json
+```
+
+**Paired**, not two sets of CIs. Variants are seeded from (seed, row index, p) and
+never from the model, so every arm sees bit-identical recodings of bit-identical
+genes; the shared "which genes are hard" variance cancels in the difference. This is
+not a refinement — per-arm SFR intervals overlap slightly and would have had to be
+called inconclusive, while the paired interval excludes zero. Requires the `per_row`
+block that `eval_robustness.py` now writes.
+
+## Milestone M7 — Nucleotide Transformer v2 baseline
+
+```bash
+sbatch --wait scripts/stage_nt_v2.sbatch    # prints tokenizer facts; see below
+sbatch --wait scripts/run_card_nt.sbatch    # trains (lambda_con=0), then same harness
+```
+
+Run `stage_nt_v2.sbatch` before changing `model_max_length` in the NT job. It prints
+the measured nucleotide→token ratio (0.171, i.e. a k-mer tokenizer) and how many rows
+each candidate cap would truncate. The assumption that NT v2 is one-token-per-
+nucleotide and needs 2048 was wrong, and it was load-bearing for the compute plan.
+
+## The embedding-pooling bug (read before touching embeddings)
+
+`out.hidden_states[-1]` looks like "last layer" and is not: DNABERT-2's custom model
+returns `hidden_states` as a single `(B, L, H)` tensor, so `[-1]` selects the last
+**sequence in the batch**. Use `eval_robustness.last_layer()`. Regression tests in
+`scripts/test_eval_metrics.py` assert padding invariance of the pool and assert that
+`hidden_states[-1]` on the bare tensor *is* the bug.
+
+```bash
+python scripts/test_eval_metrics.py     # 22 tests, no model needed
+```
 
 ## Environment pins that are load-bearing
 
