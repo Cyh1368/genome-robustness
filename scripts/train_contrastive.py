@@ -157,10 +157,16 @@ def build_variants(texts: Sequence[str], p: float, seed: int,
             continue
         key = f"{seed}:{i}:{p}"
         if hard is not None and i in hard:
-            positives.append(hard[i])
+            pos = hard[i]
         else:
-            positives.append(synonymous_recode(seq, p, random.Random(key)))
-        negatives.append(missense_recode(seq, p, random.Random(key)))
+            pos = synonymous_recode(seq, p, random.Random(key))
+        positives.append(pos)
+        # reference=pos makes the negative change exactly as many nucleotides as the
+        # positive, and it can never introduce a stop codon. Without this the
+        # contrastive term was partly teaching "push away sequences containing
+        # premature stops" rather than anything about protein consequence; see
+        # INVALIDATION_missense_recode.md.
+        negatives.append(missense_recode(seq, p, random.Random(key), reference=pos))
         valid.append(True)
     return positives, negatives, valid
 

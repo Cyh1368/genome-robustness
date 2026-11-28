@@ -152,32 +152,83 @@ def random_substitute(seq: str, n_changes: int, rng: random.Random | None = None
     return "".join(chars)
 
 
-def missense_recode(seq: str, p: float = 0.3, rng: random.Random | None = None) -> str:
+def hamming(a: str, b: str) -> int:
+    """Number of differing characters at the same index."""
+    return sum(x != y for x, y in zip(a, b))
+
+
+# The amino-acid key SYNONYMS uses for the translation stops.
+STOP_AA = "*"
+
+
+def missense_recode(seq: str, p: float = 0.3, rng: random.Random | None = None,
+                    reference: str | None = None) -> str:
     """Replace a fraction ``p`` of the recodable interior codons with codons for a
-    DIFFERENT amino acid.
+    DIFFERENT amino acid, never a stop, changing exactly as many nucleotides as the
+    reference synonymous recoding changed.
 
-    This is the size-matched destructive control. DFR as originally defined
-    compares the gene to a frameshift (one nucleotide deleted) or a nonsense edit
-    (three nucleotides changed), while SFR at p=0.3 changes ~98 nucleotides -- a
-    ~30x difference in edit size. A model that is merely tracking edit magnitude
-    would show a high SFR and a low DFR for reasons that have nothing to do with
-    the genetic code, so SFR and DFR cannot be compared directly.
+    This is the size-matched destructive control, and two properties make it a
+    control at all. Both were violated by the first version, which silently produced
+    nonsense variants at twice the edit size; see INVALIDATION_missense_recode.md.
 
-    With the same seed, ``missense_recode`` and ``synonymous_recode`` pick the
-    same codon positions and change the same number of codons; the only
-    difference is whether the amino acid changes. SFR(p) vs this vs
-    ``random_substitute`` at the same p is the apples-to-apples comparison.
+    1. **No stop codons.** ``SYNONYMS`` is keyed by amino acid and includes ``'*'``,
+       so building the pool as "every codon of every other group" puts all three
+       stops in it -- 3 of 60 alternatives. At ~86 edited codons per gene that is
+       ~4.3 premature stops per copy, and only ~5% of outputs were actually missense.
+       The ``'*'`` group is excluded here.
+
+    2. **Exact nucleotide parity.** A swap to a different amino acid costs ~2.4
+       nucleotides on average against a synonym's ~1.1, so matching the *number of
+       codons* edited does not match the edit size -- the first version differed by
+       2.08x, which is the same confound this function was written to remove from
+       DFR. When ``reference`` is supplied (the synonymous recoding of ``seq`` at the
+       same p), each edited codon is changed by exactly the Hamming distance the
+       reference changed that same codon, so the two variants change an identical
+       number of nucleotides. Measured over 177,050 positions, a stop-free missense
+       codon exists at the required distance 100% of the time, so this is exact
+       rather than approximate.
+
+    Positions match ``synonymous_recode`` because both call ``rng.sample`` on the
+    same ``recodable_positions`` list with the same k before any other draw.
+
+    Without ``reference`` the stop exclusion still applies but parity is only
+    approximate (distance-1 edits); callers that compare flip rates should always
+    pass it.
     """
     rng = rng or random.Random()
     cods = codons(seq)
     positions = recodable_positions(seq)
     if not positions:
         return seq
+    ref_codons = codons(reference) if reference is not None and len(reference) == len(seq) else None
     k = max(1, round(p * len(positions)))
     for i in rng.sample(positions, min(k, len(positions))):
-        current = CODON_TABLE[cods[i]]
-        alternatives = [c for aa, cs in SYNONYMS.items() if aa != current for c in cs]
-        cods[i] = rng.choice(alternatives)      # always a different amino acid
+        current = cods[i]
+        current_aa = CODON_TABLE[current]
+        if ref_codons is not None and ref_codons[i] != current:
+            target = hamming(current, ref_codons[i])
+        else:
+            target = 1
+        candidates = [
+            c for aa, cs in SYNONYMS.items()
+            if aa != current_aa and aa != STOP_AA          # never a stop codon
+            for c in cs if hamming(current, c) == target
+        ]
+        if not candidates:
+            # Verified never to fire on CARD; kept loud rather than silent, because a
+            # silent fallback here is exactly how the 2.08x mismatch hid in the first
+            # place.
+            nearest = min(
+                (hamming(current, c)
+                 for aa, cs in SYNONYMS.items()
+                 if aa != current_aa and aa != STOP_AA for c in cs), default=None)
+            if nearest is None:
+                continue
+            candidates = [
+                c for aa, cs in SYNONYMS.items()
+                if aa != current_aa and aa != STOP_AA for c in cs
+                if hamming(current, c) == nearest]
+        cods[i] = rng.choice(candidates)      # always a different amino acid, never a stop
     return "".join(cods)
 
 

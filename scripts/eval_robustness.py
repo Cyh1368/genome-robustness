@@ -84,9 +84,17 @@ def load_rows(data_dir: Path, meta_dir: Path | None, split: str):
 
 
 def generate_variants(rows, valid, p_values, k, seed):
-    """{(row, condition, p): [variant sequences]}; p is 0.0 for destructive edits."""
+    """{(row, condition, p): [variant sequences]}; p is 0.0 for destructive edits.
+
+    Returns edit sizes keyed by (condition, p), NOT by p alone. The first version
+    keyed them by p and populated them only from the synonymous variant, so the
+    result JSON's `mean_edit_size_nt` read as a property of p shared by every
+    condition. It was not: the missense condition was silently 2.08x larger, which is
+    the confound INVALIDATION_missense_recode.md is about. Per-condition sizes plus
+    the check in main() are what make that class of error visible.
+    """
     out: dict[tuple[int, str, float], list[str]] = {}
-    edit_sizes: dict[float, list[int]] = defaultdict(list)
+    edit_sizes: dict[tuple[str, float], list[int]] = defaultdict(list)
     for i, (seq, _) in enumerate(rows):
         if not valid[i]:
             continue
@@ -95,15 +103,20 @@ def generate_variants(rows, valid, p_values, k, seed):
             for j in range(k):
                 key = f"{seed}:{i}:{p}:{j}"
                 # Same seed -> synonymous_recode and missense_recode pick the
-                # same codon positions, so the two differ only in whether the
-                # amino acid changes.
+                # same codon positions; passing the synonymous variant as the
+                # reference additionally forces the same per-codon Hamming distance,
+                # so the two change an identical number of nucleotides and differ
+                # ONLY in whether the amino acid changes.
                 recoded = synonymous_recode(seq, p, random.Random(key))
                 syns.append(recoded)
-                miss.append(missense_recode(seq, p, random.Random(key)))
+                miss.append(missense_recode(seq, p, random.Random(key),
+                                            reference=recoded))
                 # Same number of nucleotide changes, protein not preserved.
                 ctrls.append(random_substitute(seq, n_substitutions(seq, recoded),
                                                random.Random(key)))
-                edit_sizes[p].append(n_substitutions(seq, recoded))
+                edit_sizes[("syn", p)].append(n_substitutions(seq, recoded))
+                edit_sizes[("miss", p)].append(n_substitutions(seq, miss[-1]))
+                edit_sizes[("ctrl", p)].append(n_substitutions(seq, ctrls[-1]))
             out[(i, "syn", p)] = syns
             out[(i, "ctrl", p)] = ctrls
             out[(i, "miss", p)] = miss
@@ -111,7 +124,8 @@ def generate_variants(rows, valid, p_values, k, seed):
             frameshift(seq, random.Random(f"{seed}:{i}:fs:{j}")) for j in range(k)]
         out[(i, "nonsense", 0.0)] = [
             nonsense(seq, random.Random(f"{seed}:{i}:ns:{j}")) for j in range(k)]
-    return out, {p: float(np.mean(v)) if v else 0.0 for p, v in edit_sizes.items()}
+    return out, {(c, pv): float(np.mean(v)) if v else 0.0
+                 for (c, pv), v in edit_sizes.items()}
 
 
 def last_layer(hidden_states):
@@ -223,6 +237,25 @@ def main() -> int:
     variants, mean_edit = generate_variants(rows, valid, args.p_values,
                                             args.variants_per_seq, args.seed)
 
+    # Edit-size guard. Flip-rate comparisons across conditions are only meaningful
+    # when the conditions change comparable numbers of nucleotides; the missense
+    # control was silently 2.08x larger than the synonymous one for exactly this
+    # reason and the resulting MFR - SFR looked like genetic-code sensitivity.
+    # Warn rather than abort so a deliberate size-unmatched comparison stays
+    # possible, but never let it be silent.
+    for p in args.p_values:
+        syn_size = mean_edit.get(("syn", p), float("nan"))
+        for cond in ("miss", "ctrl"):
+            size = mean_edit.get((cond, p), float("nan"))
+            if not syn_size or not (size == size):
+                continue
+            ratio = size / syn_size
+            if abs(ratio - 1.0) > 0.05:
+                print(f"WARNING: at p={p:g}, condition '{cond}' changes {size:.1f} "
+                      f"nucleotides vs synonymous {syn_size:.1f} (ratio {ratio:.3f}). "
+                      f"Flip rates for these two conditions are NOT size-matched and "
+                      f"their difference is not interpretable as biology.", flush=True)
+
     anchor_texts = [rows[i][0] for i in valid_idx]
     pos_of = {i: n for n, i in enumerate(valid_idx)}
     anchor_pred, anchor_emb = encode(model, tokenizer, anchor_texts,
@@ -287,7 +320,11 @@ def main() -> int:
         "max_length": args.max_length,
         "n_rows": len(rows),
         "n_valid_cds": len(valid_idx),
-        "mean_edit_size_nt": {f"p{p:g}": mean_edit[p] for p in args.p_values},
+        # Per condition, not per p. See generate_variants' docstring.
+        "mean_edit_size_nt": {
+            f"{c}@p{p:g}": mean_edit.get((c, p), float("nan"))
+            for p in args.p_values
+            for c in ("syn", "miss", "ctrl")},
         "macro_f1_all_rows": float(f1_score(labels, unedited_pred, average="macro")),
         "macro_f1_valid_cds": float(f1_score(labels[valid_idx], anchor_pred, average="macro")),
         "accuracy_all_rows": float(np.mean(unedited_pred == labels)),

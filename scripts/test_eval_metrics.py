@@ -20,6 +20,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eval_robustness import cluster_bootstrap, generate_variants  # noqa: E402
 from variants import (  # noqa: E402
+    SYNONYMS,
+    STOPS,
     codons,
     is_valid_cds,
     missense_recode,
@@ -29,6 +31,11 @@ from variants import (  # noqa: E402
     synonymous_recode,
     translate,
 )
+
+# Sense codons only, for the realistic-length fixture below. A stop-free pool is
+# needed because a random codon string would often contain stops and so would not
+# be a valid CDS to edit.
+SENSE_CODONS = [c for aa, cs in SYNONYMS.items() if aa != "*" for c in cs]
 
 # A tiny synthetic gene: start, 9 codons, stop. Long enough to have recodable
 # interior positions and to be a valid CDS.
@@ -106,7 +113,7 @@ def main() -> int:
     print("\nmissense is a size-matched destructive control")
     key = "t:0:0.3:0"
     syn = synonymous_recode(GENE, 0.3, random.Random(key))
-    mis = missense_recode(GENE, 0.3, random.Random(key))
+    mis = missense_recode(GENE, 0.3, random.Random(key), reference=syn)
     syn_pos = {i for i, (a, b) in enumerate(zip(codons(GENE), codons(syn))) if a != b}
     mis_pos = {i for i, (a, b) in enumerate(zip(codons(GENE), codons(mis))) if a != b}
     check("same seed touches the same codon positions",
@@ -118,6 +125,49 @@ def main() -> int:
     check("missense changes as many codons as the synonymous edit",
           len(syn_pos) == len(mis_pos))
     check("missense keeps sequence length", len(mis) == len(GENE))
+    # The two assertions that were missing. Codon-count parity, asserted above, is a
+    # surrogate: the first version of missense_recode passed it while changing 2.08x
+    # as many nucleotides and putting a premature stop in ~95% of copies. These check
+    # the property the section heading actually claims.
+    check("missense changes EXACTLY as many nucleotides as the synonymous edit",
+          n_substitutions(GENE, mis) == n_substitutions(GENE, syn))
+    check("missense introduces no premature stop codon",
+          not any(c in STOPS for c in codons(mis)[:-1]))
+
+    print("\nmissense stays missense and size-matched at realistic length")
+    # The 12-codon fixture above is far too short for the stop-frequency property to
+    # bite: ~5% per edited codon only becomes "95% of copies contain a stop" once a
+    # gene has ~86 codons edited, which is what CARD genes actually have. Build a
+    # typical-length gene and check the statistics, not just one draw.
+    rng_long = random.Random(7)
+    long_gene = "ATG" + "".join(rng_long.choice(SENSE_CODONS) for _ in range(280)) + "TAA"
+    check("long fixture is a valid CDS", is_valid_cds(long_gene))
+    syn_nt, mis_nt, with_stop, not_missense, n = [], [], 0, 0, 0
+    for trial in range(200):
+        k = f"long:{trial}:0.3:0"
+        a = synonymous_recode(long_gene, 0.3, random.Random(k))
+        b = missense_recode(long_gene, 0.3, random.Random(k), reference=a)
+        syn_nt.append(n_substitutions(long_gene, a))
+        mis_nt.append(n_substitutions(long_gene, b))
+        if any(c in STOPS for c in codons(b)[:-1]):
+            with_stop += 1
+        if translate(b) == translate(long_gene):
+            not_missense += 1
+        n += 1
+    ratio = (sum(mis_nt) / n) / (sum(syn_nt) / n)
+    check(f"edit-size ratio within 2% at p=0.3 (got {ratio:.4f})",
+          abs(ratio - 1.0) <= 0.02)
+    check("zero copies contain a premature stop", with_stop == 0)
+    check("every copy actually changes the protein", not_missense == 0)
+    check("per-pair nucleotide counts agree exactly",
+          all(x == y for x, y in zip(syn_nt, mis_nt)))
+
+    print("\nmissense without a reference still excludes stops")
+    b = missense_recode(long_gene, 0.3, random.Random(1))
+    check("no stop codons even when reference is omitted",
+          not any(c in STOPS for c in codons(b)[:-1]))
+    check("protein still changes when reference is omitted",
+          translate(b) != translate(long_gene))
 
     print("\nflip-distance helpers")
     from flip_distance import apply_edit, candidate_edits
