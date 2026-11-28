@@ -262,6 +262,36 @@ class ContrastiveCollator:
 
 
 # --------------------------------------------------------------------------- #
+# metrics
+# --------------------------------------------------------------------------- #
+def make_compute_metrics():
+    """macro-F1 / accuracy / MCC on the anchor rows.
+
+    The project's headline capability metric is macro-F1, and the restated success
+    criterion is "macro-F1 within 2 points of baseline", so the trainer has to
+    report it or the criterion cannot be evaluated at all. The DNABERT-2 train.py
+    this file is forked from had this; the fork dropped it, which is why the
+    lambda sweep reports dev_loss but no dev_f1.
+
+    metric_for_best_model is deliberately left at its default (loss) so adding
+    these does not change which checkpoint load_best_model_at_end picks -- the
+    sweep arms stay comparable to each other.
+    """
+    from sklearn.metrics import (accuracy_score, f1_score,
+                                 matthews_corrcoef)
+
+    def f(eval_pred):
+        logits, labels = eval_pred
+        pred = np.argmax(logits, axis=-1)
+        return {
+            "accuracy": accuracy_score(labels, pred),
+            "f1": f1_score(labels, pred, average="macro"),
+            "matthews_correlation": matthews_corrcoef(labels, pred),
+        }
+    return f
+
+
+# --------------------------------------------------------------------------- #
 # model helpers
 # --------------------------------------------------------------------------- #
 def masked_mean_pool(hidden, attention_mask):
@@ -417,6 +447,7 @@ def main():
         model=model, tokenizer=tokenizer, args=training_args,
         lambda_con=training_args.lambda_con, temperature=training_args.temperature,
         train_dataset=train_dataset, eval_dataset=dev_dataset,
+        compute_metrics=make_compute_metrics(),
         data_collator=ContrastiveCollator(tokenizer))
 
     trainer.train()

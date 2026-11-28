@@ -1,0 +1,63 @@
+{
+  "selected": "sweep_lam1.0_p0.5_tau0.1",
+  "lambda_con": 1.0,
+  "recoding_p": 0.5,
+  "temperature": 0.1,
+  "selection_metric": "dev_loss",
+  "ranking": [
+    {
+      "run": "sweep_lam1.0_p0.5_tau0.1",
+      "lambda_con": 1.0,
+      "recoding_p": 0.5,
+      "dev_loss": 0.1283845156431198,
+      "dev_f1": null,
+      "emb_std": 0.132594,
+      "mean_cos": 0.010412
+    },
+    {
+      "run": "sweep_lam1.0_p0.3_tau0.1",
+      "lambda_con": 1.0,
+      "recoding_p": 0.3,
+      "dev_loss": 0.1291106790304184,
+      "dev_f1": null,
+      "emb_std": 0.119413,
+      "mean_cos": 0.012315
+    },
+    {
+      "run": "sweep_lam0.5_p0.3_tau0.1",
+      "lambda_con": 0.5,
+      "recoding_p": 0.3,
+      "dev_loss": 0.13057154417037964,
+      "dev_f1": null,
+      "emb_std": 0.116487,
+      "mean_cos": 0.010757
+    },
+    {
+      "run": "sweep_lam2.0_p0.3_tau0.1",
+      "lambda_con": 2.0,
+      "recoding_p": 0.3,
+      "dev_loss": 0.13794675469398499,
+      "dev_f1": null,
+      "emb_std": 0.125141,
+      "mean_cos": 0.011094
+    },
+    {
+      "run": "sweep_lam1.0_p0.1_tau0.1",
+      "lambda_con": 1.0,
+      "recoding_p": 0.1,
+      "dev_loss": 0.13876304030418396,
+      "dev_f1": null,
+      "emb_std": 0.109812,
+      "mean_cos": 0.007973
+    },
+    {
+      "run": "sweep_lam0.0_p0.3_tau0.1",
+      "lambda_con": 0.0,
+      "recoding_p": 0.3,
+      "dev_loss": 0.1576273888349533,
+      "dev_f1": null,
+      "emb_std": NaN,
+      "mean_cos": NaN
+    }
+  ]
+}
