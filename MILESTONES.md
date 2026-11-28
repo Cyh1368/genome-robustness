@@ -93,8 +93,8 @@ gets selected on test performance. Rules actually enforced in code, not just sta
 
 ## Corrections made during the rebuild
 
-Both of these changed a published number, and both were invisible to the code that
-produced it. Details in `history.md`.
+Several changed a published number; the rest changed what a number meant. All were invisible
+to the code that produced them. Details in `history.md`.
 
 1. **Dataset nondeterminism (M2.5).** `list(set(controls))` made split membership
    depend on CPython's randomised string hash. A 1.0-point difference in a published
@@ -109,40 +109,82 @@ produced it. Details in `history.md`.
    the same quantity and the numbers were compared: 18x apart. It reversed one
    reported M3 finding and raised M5's success bar, which had been set at a value the
    uncorrected baseline already exceeded.
+3. **`missense_recode` produced stop codons at 2.08x the edit size.** `SYNONYMS` is keyed by
+   amino acid and includes `'*'`, so the "every other amino acid" pool contained all three
+   stops — 3 of 60 alternatives, and at ~86 edited codons per gene, 95.1% of "missense"
+   copies carried a premature stop. The MFR that four reports quoted as genetic-code
+   sensitivity was mostly a nonsense signal at double the size. Full account in
+   `INVALIDATION_missense_recode.md`. Inverted the baseline finding, strengthened the method,
+   and destroyed the mining arm's only advantage.
+4. **DNABERT-2 is a k-mer tokenizer, not per-nucleotide** — 0.2123 tokens/nt, 4096-entry
+   variable-length BPE, same for base and fine-tuned. No published claim needed retracting
+   (checked first); the assumption had lived only in the new, unrun `codon_position_probe.py`,
+   whose alignment gate caught it. Consequence: the proposal's integrated-gradients request
+   cannot answer its question, because mean token length ~4.7 nt smears codon-position
+   attribution over 95.5% of nucleotides. Also pins what M2/M3 described qualitatively: 6 of
+   1863 test genes exceed 512 tokens and are truncated.
+   Nucleotide Transformer v2 separately turned out to be a k-mer tokenizer at 0.171 tokens/nt
+   rather than per-nucleotide, so the planned `model_max_length 2048` was unnecessary
+   (`results/NT_V2_TOKENIZER_FACTS.txt`, `M7_NT_BASELINE_REPORT.md`).
+5. **A `weight_decay` difference between the two training scripts.**
+   `ContrastiveTrainingArguments` defaults it to 0.01; `train.py` leaves it at the transformers
+   default 0.0. Neither command line mentions it, so a diff of the launch scripts cannot show
+   it. I checked LR, epochs, batch size, grad accumulation and warmup, found them identical,
+   and wrote that no recipe confound existed. Wrong. Matched arms show the confound was real
+   for the CE-only reference's absolute fragility and did **not** touch the intervention's
+   effect. See `M13_HYPERPARAMETER_REPORT.md`.
+6. **`is_transition` was inverted** — `(a in PURINES) != (b in PURINES)` is a transversion
+   predicate. `A>G` returned `False`. Well-formed, returned a plausible boolean, fed a reported
+   table, and would have reported the complement as a finding. Caught by a three-case sanity
+   print in a throwaway script.
+7. **`aggregate_seeds.py` silently inflated confidence intervals.** Built its row→group map
+   with `enumerate(dict)`, which yields the dict's *keys*, so every row became its own cluster
+   and the ARO-clustered bootstrap degraded to the row-wise one: 1863 clusters instead of 925,
+   CI [+0.061, +0.083] instead of the published [+0.041, +0.110]. **The point estimate was
+   identical**, so the usual defence — does it reproduce the number you trust — passed while
+   the interval, which is the entire content of the claim, was 2.8x too narrow. I made the same
+   `enumerate` mistake a second time in a throwaway analysis script the same day, which is the
+   argument for pinning it in the test suite rather than in attention.
 
-A third, smaller one: the plan assumed Nucleotide Transformer v2 tokenises one token
-per nucleotide and needs `model_max_length 2048`. Measured, it is a k-mer tokenizer at
-0.171 tokens/nt, so 512 truncates nothing (`results/NT_V2_TOKENIZER_FACTS.txt`). See
-`M7_NT_BASELINE_REPORT.md`.
+The recurring shape, across all seven: a test or a check that confirms the **label** on a
+quantity rather than the **claim** about it. "The control is size-matched" checked a name
+instead of a nucleotide count; "last layer" checked a phrase instead of a return type;
+"missense control" checked a function name instead of a stop-codon count; the aggregator
+reproduced a known point estimate while its interval was wrong by 2.8x.
 
 ## Extensions beyond M7 (M8-M13)
 
-M1-M7 cover the proposal's numbered milestones. These six cover the analyses the
-proposal's *Expected results / Ablations* paragraphs ask for and that M1-M7 left undone.
-All are in flight; the numbers below are filled in as jobs finish, and nothing here is
-cited until it exists in `results/`.
+M1-M7 cover the proposal's numbered milestones. These six cover the analyses the proposal's
+*Expected results / Ablations* paragraphs ask for and that M1-M7 left undone.
 
-| ID | Question | Scripts | Status |
-|----|----------|---------|--------|
-| M8 | Everything published comes from one training seed. The corrected baseline `MFR - SFR` spans [-0.045, +0.028], so "not detected" is not yet "absent". The proposal specifies three seeds. | `run_seed_replicates.sh` | running |
-| M9 | Does the destructive (missense) negative block do the work, or would any contrastive negative serve? | `train_contrastive.py --no_destructive_negatives` | running |
-| M10 | Does the model weight codon positions 1-2 more than position 3, as the proposal predicts? | `codon_position_probe.py` | running |
-| M11 | UMAP of genes with their synonymous and destructive variants, before and after. | `embedding_maps.py` | running |
-| M12 | Which codon is behind a single-edit flip, and does the intervention rescue those genes? | `case_study_single_edit.py` | running |
-| M13 | Dose-response of the intervention in lambda and in training-time p, measured on test rather than dev. | `run_hyperparameter_dose.sh` | running |
+| ID | Question | Answer | Report |
+|----|----------|--------|--------|
+| M8 | Do the headline claims survive three training seeds? | **Yes for SFR and MFR−SFR (3/3, each with CI excluding zero). No for flip-within-budget (0/3, signs disagree).** Baseline SFR ranges 0.0758-0.1251 across seeds; the published 0.0758 was the least fragile. | `M8_SEED_REPLICATES_REPORT.md` |
+| M9 | Does the destructive (missense) negative do the work, or would any contrastive negative serve? | **The missense negative specifically.** Without it, SFR and accuracy are the best in the project but MFR−SFR is +0.0115 [−0.0044, +0.0534]; paired against the published arm it loses 0.0442 [−0.0638, −0.0292] of discrimination. | `M9_ABLATION_REPORT.md` |
+| M10 | Does the model weight codon positions 1-2 more than position 3? | **Not measurable as posed.** Single-nucleotide edits flip 0.05-0.3% of the time in every cell — below the sensitivity threshold, not a null about position. Integrated gradients are flat but 95.5% of attributed nucleotides sit in a token crossing a codon boundary, so the flatness is nearly uninformative. | `M10_CODON_POSITION_REPORT.md` |
+| M11 | UMAP before/after — is the embedding doing what we intended? | **The baseline has no syn/missense geometry**: ratio 0.953, and for **58.7% of genes** the missense copy is *nearer* the anchor. Contrastive: ratio 2.343, wrong-order fraction 0.040. The distinction is induced, not sharpened. | `M11_EMBEDDING_MAPS_REPORT.md` |
+| M12 | Which codon is behind a single-edit flip, and does the intervention rescue those genes? | **The fragile genes are broadly porous, not delicately balanced** — ~109 flipping single edits each, 17.2% of all eligible edits — and **nothing distinguishes flipping edits from any other synonymous edit** (enrichment ×1.00 position, ×0.98 transition, ×1.00 5′, +0.002 GC). The intervention moves them rightward (20/20 at d=1 → 1/20) but only 4/20 past the budget. | `M12_CASE_STUDY_REPORT.md` |
+| M13 | Dose-response in λ and in training-time p, on test rather than dev. | **λ ladder confirms the objective.** **p=0.2 significantly beats the published p=0.5** (+0.0557 [+0.0367, +0.0900]) — a selection failure, since dev loss is blind to MFR−SFR. A `weight_decay` confound was found, bounded, and shown not to affect the headline. | `M13_HYPERPARAMETER_REPORT.md` |
 
-Two things M10 established from the enumeration alone, before any model ran, both of
-which constrain what the proposal's own framing can support:
+## Two structural facts that constrain what the proposal's own framing can support
 
-- **`pos2_syn` does not exist.** No amino acid has two codons differing only at position 2,
-  so "sensitivity to a harmless edit at codon position 2" is not a measurable quantity. The
-  proposal's "first two positions versus the third" test is only partly well-posed: the
-  fully specified comparison is missense across all three positions, and synonymous can
-  only be compared between positions 1 and 3.
-- **The synonymous options are 95.7% position 3** (4.3% position 1, 0% position 2, over 50
-  frozen-test genes). Any "flipping edits sit at position 3" result must be read as an
-  enrichment against that background, which is why M10 and M12 emit enrichment ratios
-  rather than raw fractions.
+Established from enumeration and measurement, before any model comparison:
+
+- **`pos2_syn` does not exist.** No amino acid has two codons differing only at position 2, so
+  "sensitivity to a harmless edit at codon position 2" is not a measurable quantity. The
+  proposal's "first two positions versus the third" test is only partly well-posed: the fully
+  specified comparison is missense across all three positions; synonymous can be compared only
+  between positions 1 and 3.
+- **Synonymous single-nucleotide options are 95.7% position 3** (4.3% position 1, 0% position 2,
+  over 50 frozen-test genes). Any "flipping edits sit at position 3" claim is therefore a null
+  unless expressed as an enrichment against that background, which is why M10 and M12 emit
+  enrichment ratios rather than raw fractions.
+- **DNABERT-2 is a k-mer tokenizer, not per-nucleotide** — 0.2123 tokens/nt, 4096-entry
+  variable-length BPE, identical for base and fine-tuned models. This is what makes the
+  proposal's integrated-gradients request unable to answer its question: mean token length ~4.7
+  nt means codon-position attribution is smeared, measured at 95.5% of nucleotides. No
+  published claim needed retracting; the assumption had lived only in the new, unrun probe,
+  whose alignment gate caught it.
 
 ## Environment
 
