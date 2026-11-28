@@ -59,21 +59,25 @@ synonymous edits under greedy search, versus 0.75% for 12 random synonymous edit
 the boundary. This result is untouched by the correction: the flip search explores
 synonymous edits only.
 
-**Contrastive training reduces synonymous fragility.** SFR 0.0758 → 0.0383 (paired CI
-excludes zero) and macro-F1 0.9666 → 0.9698. The gain is *scale-local*: at p=0.05 and
-p=0.1 there is no benefit at all. The arm figures above predate the missense correction
-and the models are being retrained with clean negatives; the retracted claim that the
-missense/synonymous embedding shift ratio "doubles to 2.68" is withdrawn, as is the
-intended headline that MFR − SFR widens. The surviving question for the corrected arms
-is whether contrastive training can *create* the amino-acid discrimination the baseline
-lacks.
+**Contrastive training creates the discrimination the baseline lacks.** SFR 0.0758 →
+0.0363 (paired Δ −0.0395 [−0.0565, −0.0140]) at no cost to capability (macro-F1 0.9666 →
+0.9650). The headline is the derived quantity: MFR − SFR moves from a genuine null
+(−0.0161 [−0.0454, +0.0276]) to **+0.0557, paired Δ +0.0718 [+0.0408, +0.1101]**, and CFR
+stays put while SFR falls, so the model ends up significantly more robust to a synonymous
+recoding than to a random substitution of identical size. Note the direction of the
+history here: the contaminated control made the baseline look like it already had this
+property, so the method could only appear to nudge it. Correcting the control did not
+shrink the finding — it created it. Two costs, both real: the gain is **scale-local and
+slightly harmful off-scale**, with both trained arms significantly *worse* than the
+baseline at p=0.05, and macro-F1 falls rather than rises as it had appeared to.
 
-**Hard-positive mining helps the worst-case metric and nothing else clearly.** It is
-the only arm that significantly reduces the fraction of genes flippable within 12
-edits (−3.2 points), which is what the proposal predicted mining would improve. It
-costs 0.95 macro-F1 points, and it makes small-edit robustness significantly *worse*.
-Its advantage over random positives is inside the noise. Being re-measured with clean
-negatives.
+**Hard-positive mining does not separate from random positives.** Under the contaminated
+control it was the one arm with a significant worst-case flip-distance improvement
+(−0.032 [−0.087, −0.003]). With clean negatives neither arm's flip-distance change clears
+zero and the point estimates swap order — random 0.1900 (Δ −0.0150), hard 0.2179
+(Δ +0.0129) — while mining costs a further 0.58 macro-F1 points. The proposal's
+prediction about mining is not supported, and neither is this milestone's earlier
+conclusion that mining was worth it for worst-case robustness specifically.
 
 **Fragility replicates on a second backbone; the null does too.** NT v2 gives SFR
 0.0772 vs 0.0758 — agreement to 0.14 points on the metric that never depended on the

@@ -15,10 +15,14 @@
 # ARMS and ARMS_FLIP are space-separated name=path lists, matched up by name.
 
 set -euo pipefail
-module reset
-module load StdEnv/2020 python/3.9
+# No modules. This job needs only the venv's python plus numpy, and the module dance
+# cost three failed submissions: after `module reset`, `module load StdEnv/2020` fails
+# (reset restores it without an addressable version) and `module load python/3.9` then
+# fails too. run_card_nt.sbatch already runs this way -- venv only, no modules -- so
+# copy that rather than inventing a third pattern.
 REPO=/nfs/roberts/project/cpsc4710/cpsc4710_ch2499/genome-robustness
 cd "$REPO"
+source .venv/bin/activate
 export TMPDIR="$REPO/outputs/tmp" PYTHONNOUSERSITE=1
 mkdir -p "$TMPDIR" logs results
 

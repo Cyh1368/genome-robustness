@@ -8,39 +8,62 @@ result appeared.
 Backbone: DNABERT-2-117M. Task: CARD binary antibiotic-resistance classification.
 MEGARes multi-class and the second backbone are scoped in as M7 / deferred.
 
+> **Corrected 2026-11-28.** The `missense_recode` control used by M3/M5/M6/M7 was
+> introducing premature stop codons into 95% of its copies at 2.08x the synonymous edit
+> size. M3 and M7 have been re-evaluated and M5 and M6 retrained; every number in this
+> index reflects the corrected control. `INVALIDATION_missense_recode.md` is the full
+> account, and `results/retracted/` keeps the original artifacts.
+>
+> The correction did not shrink the project's result, it inverted and then strengthened
+> it. The baseline turned out to have **no** amino-acid discrimination at matched edit
+> size (not the weak-but-positive signal originally reported) — which is why contrastive
+> training, retrained on clean negatives, can now be shown to **create** it, with a
+> paired CI excluding zero. The claim that did not survive is hard-positive mining: its
+> one significant advantage disappeared.
+
 | # | Milestone | Report | Status | Headline |
 |---|---|---|---|---|
 | M1 | CARD pipeline + codon variant generators | [`M1_DATA_PIPELINE_REPORT.md`](M1_DATA_PIPELINE_REPORT.md) | done | 1863/1888 test rows valid CDS (98.7%); all variant invariants hold |
 | M2 | DNABERT-2 baseline fine-tuned on CARD | [`M2_DNABERT2_BASELINE_REPORT.md`](M2_DNABERT2_BASELINE_REPORT.md) | done | macro-F1 **0.9666**, MCC 0.9336 |
 | M2.5 | Determinism fix + frozen canonical split | [`M2_5_FROZEN_DATASET_REPORT.md`](M2_5_FROZEN_DATASET_REPORT.md) | done | `list(set(...))` made the split nondeterministic; frozen with SHA256 |
-| M3 | Robustness harness + baseline fragility | [`M3_ROBUSTNESS_REPORT.md`](M3_ROBUSTNESS_REPORT.md) | done | SFR 0.076, MFR 0.125, MFR−SFR +0.049; DFR shown unusable *within* a model |
+| M3 | Robustness harness + baseline fragility | [`M3_ROBUSTNESS_REPORT.md`](M3_ROBUSTNESS_REPORT.md) | done, **corrected** | SFR 0.076, MFR 0.060, MFR−SFR **−0.016 [−0.045,+0.028] — a null**; DFR shown unusable *within* a model |
 | M4 | Minimum flip distance | [`M4_FLIP_DISTANCE_REPORT.md`](M4_FLIP_DISTANCE_REPORT.md) | done | **20.5% flip within 12 synonymous edits** vs 0.75% for random edits |
-| M5 | Contrastive fine-tuning (InfoNCE + CE) | [`M5_CONTRASTIVE_REPORT.md`](M5_CONTRASTIVE_REPORT.md) | done | SFR 0.0758 → **0.0383** (paired CI excludes 0); macro-F1 **0.9698** |
-| M6 | Hard-positive mining | [`M6_HARD_POSITIVES_REPORT.md`](M6_HARD_POSITIVES_REPORT.md) | done | only arm to significantly improve worst-case flip distance; costs 0.95 F1 |
-| M7 | Nucleotide Transformer v2 baseline | [`M7_NT_BASELINE_REPORT.md`](M7_NT_BASELINE_REPORT.md) | done | SFR 0.0772 vs 0.0758 — fragility **replicates** on a second backbone |
+| M5 | Contrastive fine-tuning (InfoNCE + CE) | [`M5_CONTRASTIVE_REPORT.md`](M5_CONTRASTIVE_REPORT.md) | done, **retrained** | SFR 0.0758 → **0.0363**; **MFR − SFR becomes significantly positive (+0.0718 [0.0408, 0.1101])** |
+| M6 | Hard-positive mining | [`M6_HARD_POSITIVES_REPORT.md`](M6_HARD_POSITIVES_REPORT.md) | done, **retrained** | **no longer separable from random positives**; costs 0.58 F1 |
+| M7 | Nucleotide Transformer v2 baseline | [`M7_NT_BASELINE_REPORT.md`](M7_NT_BASELINE_REPORT.md) | done, **corrected** | SFR 0.0772 vs 0.0758 — fragility **replicates**; the null replicates too |
 
 ## Results across the three arms
 
-Same frozen test split, same variant seeds, so arms are **paired** (`scripts/compare_arms.py`,
-`results/arm_comparison.json`). Paired matters: per-arm CIs on SFR overlap slightly and
-would force an "inconclusive" verdict, while the paired interval excludes zero.
+Same frozen test split, same variant seeds, so arms are **paired**
+(`scripts/compare_arms.py`, `results/arm_comparison_fixed.json`). Paired matters: per-arm
+CIs on SFR overlap slightly and would force an "inconclusive" verdict, while the paired
+interval excludes zero. Every condition changes exactly 97.51 nucleotides at p=0.3 in
+every arm, verified per run.
 
 | metric (test, p=0.3) | baseline | + contrastive | + hard positives |
 |---|---|---|---|
-| macro-F1 | 0.9666 | **0.9698** | 0.9603 |
-| SFR (lower better) | 0.0758 | **0.0383** | **0.0347** |
-| — paired Δ | — | −0.0375 [−0.0525, −0.0156] | −0.0411 [−0.0566, −0.0192] |
-| MFR (higher better) | 0.1247 | 0.1210 ns | 0.1215 ns |
-| MFR − SFR | 0.0490 | 0.0827 **not established** | 0.0868 **not established** |
-| ESR missense/syn | 1.340 | **2.680** | 2.670 |
-| flipped within 12 edits | 0.2050 | 0.1836 ns | **0.1728** (Δ −0.032 [−0.087, −0.003]) |
+| macro-F1 | 0.9666 | 0.9650 | 0.9592 |
+| SFR (lower better) | 0.0758 | **0.0363** | 0.0435 |
+| — paired Δ | — | −0.0395 [−0.0565, −0.0140] | −0.0323 [−0.0471, −0.0138] |
+| SFR at p=0.05 | 0.0058 | 0.0092 (**worse**) | 0.0111 (**worse**) |
+| MFR (higher better) | 0.0597 | **0.0920** (+0.0323 [0.0105, 0.0590]) | **0.1011** (+0.0414 [0.0193, 0.0691]) |
+| CFR (random control) | 0.0565 | 0.0614 ns | 0.0707 ns |
+| **MFR − SFR** | −0.0161 ns | **+0.0557** (Δ +0.0718 [0.0408, 0.1101]) | **+0.0576** (Δ +0.0738 [0.0420, 0.1136]) |
+| SFR − CFR | +0.0193 | **−0.0251** (Δ −0.0444 [−0.0751, −0.0169]) | **−0.0273** (Δ −0.0466 [−0.0836, −0.0112]) |
+| ESR missense/syn | 1.037 | **2.335** | 2.324 |
+| flipped within 12 edits | 0.2050 | 0.1900 (Δ −0.0150 ns) | 0.2179 (Δ +0.0129 ns) |
 
 Against the restated success criterion (the proposal's own version is arithmetically
 unreachable — see M3): **SFR drops significantly** and **macro-F1 holds** at p=0.3;
-**no sensitivity loss detected**; **ESR doubles**. But the gain is **scale-local** — no
-benefit at p=0.05/0.1, and the hard arm is significantly *worse* at p=0.05 — and the
-MFR−SFR widening, which was this project's intended headline, is **not statistically
-established**.
+**MFR rises significantly**, so anti-collapse is met by evidence rather than by absence
+of it; **CFR does not move**, so the gain is specific to protein-preserving edits; and
+**MFR − SFR becomes significantly positive from a baseline that is a genuine null** —
+which was this project's intended headline and is now established.
+
+Two honest costs. The gain is **scale-local and slightly harmful off-scale**: at p=0.05
+both arms are significantly *worse* than the baseline. And **hard-positive mining is no
+longer separable from random positives** on any metric, having lost the one significant
+advantage (worst-case flip distance) it claimed under the contaminated control.
 
 ## Order of work, and one correction to the plan
 

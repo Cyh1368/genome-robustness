@@ -73,41 +73,65 @@ what caught the pooling bug described in `history.md`.
 
 ## Results — hard arm vs M5 random arm (λ=1.0, p=0.5 in both)
 
+> **Corrected 2026-11-28.** Both arms were retrained with clean negatives. The mined
+> positives were reused unchanged — `mine_hard_positives.py` emits only synonymous
+> recodings, which the fix does not touch — and the corrected run confirms the mined
+> file was actually used this time (`hard-mined positives=8637`; the first corrected
+> attempt silently trained a second random arm because the chain passed `HARD=` where
+> the script reads `HARD_POSITIVES=`).
+
 Capability (test):
 
-| metric | baseline | random positives | hard positives |
-|---|---|---|---|
-| macro-F1 | 0.9666 | **0.9698** | 0.9603 |
-| MCC | 0.9336 | 0.9398 | 0.9211 |
-| dev loss | — | 0.13387 | 0.16631 |
+| metric | baseline | random positives | hard positives | was (retracted: random / hard) |
+|---|---|---|---|---|
+| macro-F1 | 0.9666 | 0.9650 | 0.9592 | ~~0.9698 / 0.9603~~ |
+| MCC | 0.9336 | 0.9304 | 0.9185 | ~~0.9398 / 0.9211~~ |
 
 Robustness (test, p=0.3), paired cluster bootstrap vs baseline:
 
-| metric | random arm | hard arm |
-|---|---|---|
-| SFR | 0.0383 (−0.0375 [−0.0525, −0.0156]) | **0.0347** (−0.0411 [−0.0566, −0.0192]) |
-| SFR at p=0.05 | 0.0099 (+0.0041, ns) | 0.0102 (**+0.0044 [0.0013, 0.0069] — worse**) |
-| MFR | 0.1210 (ns) | 0.1215 (ns) |
-| ESR missense/syn | 2.680 | 2.670 |
+| metric | baseline | random arm | hard arm |
+|---|---|---|---|
+| SFR | 0.0758 | **0.0363** (−0.0395 [−0.0565, −0.0140]) | 0.0435 (−0.0323 [−0.0471, −0.0138]) |
+| SFR at p=0.05 | 0.0058 | 0.0092 (**+0.0034 [+0.0004, +0.0074] worse**) | 0.0111 (**+0.0053 [+0.0004, +0.0100] worse**) |
+| MFR | 0.0597 | 0.0920 (**+0.0323 [+0.0105, +0.0590]**) | 0.1011 (**+0.0414 [+0.0193, +0.0691]**) |
+| MFR − SFR | −0.0161 | +0.0557 (**+0.0718 [+0.0408, +0.1101]**) | +0.0576 (**+0.0738 [+0.0420, +0.1136]**) |
+| CFR | 0.0565 | 0.0614 (ns) | 0.0707 (ns) |
+| ESR missense/syn | 1.037 | 2.335 | 2.324 |
 
 Minimum flip distance (test, budget 12), paired:
 
-| quantity | baseline | random arm | hard arm |
-|---|---|---|---|
-| flipped within 12 edits | 0.2050 | 0.1836 | **0.1728** |
-| paired Δ flip fraction | — | −0.0215 [−0.0779, +0.0088] ns | **−0.0322 [−0.0865, −0.0032] improved** |
-| paired Δ distance (censored=13) | — | +0.076 [−0.098, +0.352] ns | +0.099 [−0.064, +0.381] ns |
-| mean distance among flipped | 7.72 | 7.52 | 7.31 |
+| quantity | baseline | random arm | hard arm | was (retracted: random / hard) |
+|---|---|---|---|---|
+| flipped within 12 edits | 0.2050 | **0.1900** | 0.2179 | ~~0.1836 / **0.1728**~~ |
+| paired Δ flip fraction | — | −0.0150 [−0.0495, +0.0105] ns | +0.0129 [−0.0453, +0.0467] ns | ~~−0.0215 ns / **−0.0322 [−0.0865, −0.0032] improved**~~ |
+| paired Δ distance (censored=13) | — | +0.079 [−0.048, +0.246] ns | −0.172 [−0.373, +0.133] ns | ~~+0.076 ns / +0.099 ns~~ |
+| mean distance among flipped | 7.72 | 7.72 | 7.25 | ~~7.52 / 7.31~~ |
 
 ## Findings
 
-**1. The proposal's prediction about mining holds in direction, and only the hard arm
-reaches significance on flip distance.** The proposal expected hard-mined positives
-to beat random ones on minimum flip distance "as that metric is about worst-case
-edits, which is exactly what we will mine for". On the fraction of genes flippable
-within 12 edits, the hard arm improves significantly (−3.2 points, CI excludes zero)
-while the random arm does not (−2.2 points, CI includes zero). Direction agrees with
-the proposal.
+**1. RETRACTED — the proposal's prediction about mining does not hold once the
+negatives are clean.** This finding used to read: "the only arm whose worst-case flip
+improvement clears zero is the hard arm (−0.0322 [−0.0865, −0.0032])", and it was the
+single surviving quantitative claim in favour of mining anywhere in the project.
+
+Corrected, neither arm's flip-distance change clears zero, and the point estimates have
+**swapped order**: the random arm is now 0.1900 (Δ −0.0150 [−0.0495, +0.0105]) and the
+hard arm 0.2179 (Δ +0.0129 [−0.0453, +0.0467]) — the hard arm's point estimate is
+*worse* than doing nothing, not better. The distance comparison is likewise null for
+both.
+
+The mechanism is plausible in hindsight. The contaminated negatives put ~4 premature
+stop codons in almost every training negative; mining selects positives that maximise
+embedding displacement under the baseline. Together those two choices were pushing the
+hard arm's geometry in a direction that happened to make greedy synonymous search less
+able to reach the boundary — an effect that had nothing to do with hard positives being
+informative. Removing the confound removed the effect.
+
+What remains of mining: nothing that separates it from random positives. It costs
+0.58 macro-F1 points relative to the random arm (0.9592 vs 0.9650), is no better on
+SFR (0.0435 vs 0.0363), and is worse on worst-case flip distance. The honest reading is
+that hard-positive mining, as specified in the proposal, is not worth the extra GPU
+hour.
 
 **2. But the head-to-head comparison the proposal actually wanted is underpowered.**
 The hard arm's advantage over the random arm is about 1.0 point on a quantity whose
@@ -116,30 +140,34 @@ claim is "mining helps on the worst-case metric; random positives do not, at thi
 sample size" — not "mining beats random positives by 1 point". Three seeds, which the
 proposal specifies and which are not done, are what would settle it.
 
-**3. Mining costs accuracy and buys little robustness beyond the random arm.** The
-hard arm gives up 0.95 macro-F1 points relative to the random arm (0.9603 vs 0.9698)
-and has clearly worse dev loss (0.166 vs 0.134), for a 1-point flip-distance
-difference that is not resolved. On a cost-benefit reading, the random-positive arm
-from M5 is the better model overall; mining is worth it only if the worst-case metric
-is what you care about. That is a real and slightly inconvenient conclusion, and it
-contradicts the proposal's expectation that hard mining would be the better arm
-outright.
+**3. Mining costs accuracy and now buys nothing at all.** Corrected, the hard arm gives
+up 0.58 macro-F1 points relative to the random arm (0.9592 vs 0.9650) and is no better
+on any robustness metric — on worst-case flip distance its point estimate is actually
+*worse* than the random arm's (0.2179 vs 0.1900). The retracted version could still
+offer "worth it if the worst-case metric is what you care about"; that escape hatch is
+gone, because the worst-case metric is precisely where mining lost its edge. On a
+cost-benefit reading the random-positive arm from M5 dominates on every axis measured.
+This contradicts the proposal's expectation that hard mining would be the better arm,
+and it contradicts this milestone's own earlier conclusion.
 
-**4. Mining makes small-edit fragility actively worse.** At p=0.05 the hard arm's SFR
-rises from 0.0058 to 0.0102, a significant regression (+0.0044, CI [0.0013, 0.0069])
-— the only metric anywhere in this project where a trained arm is significantly worse
-than the baseline. The mechanism is plausible: mining selects recodings with maximal
-embedding displacement, and at p=0.5 that means pushing the model hard on *large*
-edits, which does not teach — and may actively erode — invariance to *small* ones.
-Combined with M5's finding that even the random arm gains nothing at p=0.05/0.1, the
-picture is consistent: contrastive training here buys scale-local invariance, and
-aggressive mining narrows the scale at which it works.
+**4. Mining makes small-edit fragility actively worse — and so does the random arm.** At
+p=0.05 the hard arm's SFR rises from 0.0058 to 0.0111, a significant regression (+0.0053
+[+0.0004, +0.0100]). The retracted version called this "the only metric anywhere in this
+project where a trained arm is significantly worse than the baseline"; corrected, the
+random arm regresses significantly too (+0.0034 [+0.0004, +0.0074]), so the regression is
+a property of the objective rather than of mining, with mining roughly doubling its size.
+The mechanism is plausible: training at p=0.5 pushes the model hard on *large* edits,
+which does not teach — and may actively erode — invariance to *small* ones. Combined with
+M5's finding, the picture is consistent: contrastive training here buys scale-local
+invariance, and aggressive mining narrows the scale at which it works while costing
+accuracy.
 
-**5. The representation effect is identical across arms.** ESR missense/synonymous
-2.680 (random) vs 2.670 (hard) — indistinguishable, and both roughly double the
-baseline 1.340. Whatever mining changed, it was not the coarse representation
-geometry; it changed which pairs the model struggles with at the margin. Consistent
-with finding 2's small effects.
+**5. The representation effect is identical across arms.** ESR missense/synonymous 2.335
+(random) vs 2.324 (hard) — indistinguishable, and both more than double the corrected
+baseline of 1.037. The retracted numbers were 2.680 / 2.670 against a fake baseline of
+1.340; the arm-to-arm conclusion is unchanged, which is a useful negative — the control
+bug moved both arms by the same amount, so it could not have produced this particular
+agreement. Whatever mining changed, it was not the coarse representation geometry.
 
 ## Verdict
 

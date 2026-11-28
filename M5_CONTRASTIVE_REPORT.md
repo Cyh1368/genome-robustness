@@ -72,61 +72,89 @@ Two things worth noting before looking at any test number:
 
 ## Results — selected configuration λ=1.0, p=0.5, τ=0.1
 
+The corrected sweep re-selected the **same** configuration (λ=1.0, p=0.5), and every
+λ>0 still beats λ=0 on dev loss, so the hyperparameter choice was not an artifact of the
+contaminated negatives. The ranking shuffled internally (λ=2.0/p=0.3 moved above
+λ=1.0/p=0.3), and all dev losses rose slightly — expected, since separating a
+stop-codon-bearing negative is easier than separating a clean missense one.
+
 Capability on unedited sequences (test, 1888 rows):
 
-| metric | baseline (M2) | contrastive |
-|---|---|---|
-| macro-F1 | 0.9666 | **0.9698** |
-| MCC | 0.9336 | 0.9398 |
-| loss | 0.1351 | 0.1102 |
+| metric | baseline (M2) | contrastive (corrected) | was (retracted) |
+|---|---|---|---|
+| macro-F1 | 0.9666 | 0.9650 | ~~0.9698~~ |
+| MCC | 0.9336 | 0.9304 | ~~0.9398~~ |
+| loss | 0.1351 | **0.1061** | 0.1102 |
+
+The retracted run reported macro-F1 *improving* by 0.3 points. Corrected, it falls by
+0.16 — still comfortably inside the "within 2 points" criterion, but the direction was
+an artifact. Training loss also improved, so this is not underfitting.
 
 Robustness (test, p=0.3), with **paired** cluster bootstrap CIs from
-`scripts/compare_arms.py` — see *Why paired* below:
+`scripts/compare_arms.py`. Edit size is 97.51 nt for all three conditions in both models:
 
-| metric | baseline | contrastive | paired diff | 95% CI | verdict |
-|---|---|---|---|---|---|
-| SFR | 0.0758 | **0.0383** | −0.0375 | [−0.0525, −0.0156] | **improved** |
-| MFR | 0.1247 | 0.1210 | −0.0038 | [−0.0406, +0.0217] | no change |
-| CFR (control) | 0.0565 | 0.0475 | −0.0090 | [−0.0307, +0.0087] | no change |
-| DFR | 0.0023 | 0.0035 | +0.0012 | [−0.0013, +0.0035] | no change |
-| MFR − SFR | 0.0490 | 0.0827 | +0.0337 | [−0.0173, +0.0688] | **not established** |
-| ESR missense/syn | 1.340 | **2.680** | — | — | doubled |
+| metric | baseline | contrastive | paired diff | 95% CI | verdict | was (retracted) |
+|---|---|---|---|---|---|---|
+| SFR p=0.3 | 0.0758 | **0.0363** | −0.0395 | [−0.0565, −0.0140] | **improved** | 0.0383, improved |
+| SFR p=0.1 | 0.0132 | 0.0125 | −0.0008 | [−0.0041, +0.0031] | no change | — |
+| SFR p=0.05 | 0.0058 | 0.0092 | +0.0034 | [+0.0004, +0.0074] | **worse** | — |
+| MFR p=0.3 | 0.0597 | **0.0920** | +0.0323 | [+0.0105, +0.0590] | **improved** | ~~0.1210, no change~~ |
+| CFR (control) | 0.0565 | 0.0614 | +0.0049 | [−0.0117, +0.0238] | no change | 0.0475 |
+| DFR | 0.0023 | 0.0027 | +0.0004 | [−0.0015, +0.0023] | no change | 0.0035 |
+| **MFR − SFR** | −0.0161 | **+0.0557** | **+0.0718** | **[+0.0408, +0.1101]** | **established** | ~~+0.0490→+0.0827, not established~~ |
+| SFR − CFR | +0.0193 | −0.0251 | −0.0444 | [−0.0751, −0.0169] | **improved** | — |
+| ESR missense/syn | 1.037 | **2.335** | — | — | more than doubled | ~~1.340 → 2.680~~ |
+| flip within 12 edits | 0.2050 | 0.1900 | −0.0150 | [−0.0495, +0.0105] | no change | — |
 
-Collapse guard at end of training: `emb_std = 0.1315`, `mean_cos = 0.0103`.
+Collapse guard at end of training: `emb_std = 0.1306`, `mean_cos = 0.0092` (baseline
+comparison: the retracted run reported 0.1315 / 0.0103 — the representation did not
+collapse under either control).
 
 ## Findings
 
-**1. SFR at the trained edit scale falls by about half, and the paired test says it
-is real.** 0.0758 → 0.0383, paired difference −0.0375 with a CI excluding zero. The
-proposal's "SFR drops by at least 10 points" remains unreachable (baseline was 7.6
-points), but a ~49% relative reduction is a substantive version of what that
-criterion was reaching for.
+**1. SFR at the trained edit scale falls by about half, and this survives the
+control correction essentially unchanged.** 0.0758 → 0.0363, paired difference −0.0395
+[−0.0565, −0.0140] — a ~52% relative reduction. Worth stating explicitly because it is
+the one headline that did not depend on the broken control: SFR is computed from
+synonymous recodings only, which were always correct, so the retraining moved this
+number from 0.0383 to 0.0363 — well inside its own interval. The proposal's "SFR drops
+by at least 10 points" remains unreachable (the baseline is only 7.6 points to begin
+with), but a halving is a substantive version of what that criterion was reaching for.
 
-**2. The gain is scale-specific, and that is a real limitation.** SFR at p=0.1
-(+0.0015, CI includes 0) and p=0.05 (+0.0041, CI [−0.0004, +0.0080]) show **no
-improvement** — if anything a slight regression. The model learned invariance at the
-edit budget it was trained on (p=0.5), not a scale-free invariance. Anyone using
-this model should expect the benefit only near the training scale. This is exactly
-the kind of result that a single-p evaluation would have missed, and it argues the
-proposal's decision to sweep p was right.
+**2. The gain is scale-specific, and corrected it is worse than that — small edits get
+significantly *less* robust.** SFR at p=0.1 is unchanged (−0.0008, CI [−0.0041,
++0.0031]), and at p=0.05 the arm is **significantly worse than the baseline**:
++0.0034 [+0.0004, +0.0074]. The retracted run had this as a non-significant drift
+(+0.0041, CI [−0.0004, +0.0080]); with clean negatives the regression clears zero. The
+model learned invariance at the edit budget it was trained on (p=0.5) at the cost of
+slightly worse behaviour an order of magnitude away, not a scale-free invariance.
+Anyone deploying this should expect the benefit only near the training scale. This is
+the result a single-p evaluation would have missed, and it argues the proposal's
+decision to sweep p was right.
 
-**3. The MFR − SFR widening is NOT statistically established, and an earlier draft
-of this project claimed it.** The point estimate widens from 0.0490 to 0.0827, which
-looks like the headline. But the paired CI on that derived quantity is
-[−0.0173, +0.0688] — it includes zero. The widening is arithmetic on a large,
-significant drop in SFR combined with a small, insignificant drift in MFR; it is not
-independently demonstrated. Reporting "MFR−SFR widened" as a finding would have been
-an overclaim, and it was the top-line claim in the restated success criterion.
+**3. MFR − SFR becomes significantly positive — the intended headline, which the
+contaminated control could not support and the clean one can.** The baseline is
+−0.0161 [−0.0454, +0.0276]: at matched edit size, DNABERT-2 does not distinguish
+protein-changing from protein-preserving edits. After contrastive training it is
+**+0.0557**, a paired difference of **+0.0718 [+0.0408, +0.1101]**, CI excluding zero.
 
-**4. Sensitivity to protein-changing edits was not traded away — but "not traded
-away" is weaker than "proven preserved".** MFR moved −0.0038 with a CI of
-[−0.0406, +0.0217]. That interval is wide: it is consistent with MFR having dropped
-by 4 points, which would matter. The honest statement is that no loss of sensitivity
-was detected, not that sensitivity was preserved. The proposal's anti-collapse worry
-("a model that ignores its input will get a perfect SFR") is addressed more
-convincingly by the collapse guard and macro-F1 than by MFR: `mean_cos = 0.0103`
-means embeddings are spread over the sphere rather than collapsed to a point, and
-macro-F1 *improved*.
+This is the opposite verdict from the retracted version of this finding, which said the
+widening was "not statistically established" because its CI was [−0.0173, +0.0688].
+That is worth pausing on: the contaminated control made the *baseline* look like it
+already had the property (MFR − SFR = +0.0490), so the method could only appear to
+increase an already-positive quantity by a small, undetectable amount. With the baseline
+corrected to a genuine null, the same method now shows a large, detectable effect.
+Fixing the control did not shrink this finding — it created it. What the method does is
+therefore not "sharpen existing genetic-code sensitivity" but **induce it**.
+
+**4. Sensitivity to protein-changing edits was not merely preserved — it rose
+significantly.** MFR moved +0.0323 [+0.0105, +0.0590]. The retracted run reported MFR
+falling by 0.0038 with a CI wide enough to hide a 4-point loss, and this milestone had
+to settle for "no loss detected". Under the corrected control the anti-collapse
+requirement is met directly rather than by absence of evidence: the model becomes
+*more* likely to change its mind when the protein changes and *less* likely when it
+does not. `mean_cos = 0.0092` and `emb_std = 0.1306` confirm the embeddings did not
+collapse into each other to produce that.
 
 **5. RETRACTED — "the largest effect in the project" was stop-codon detection.**
 This finding read: "ESR missense/synonymous went 1.340 → 2.680 — the relative
@@ -144,14 +172,26 @@ design made the predicted artefact almost inevitable, and the result was reporte
 confirmation of the mechanism instead of as suspicion of the control.
 
 The corrected baseline ESR is 1.037 with a paired shift difference spanning zero, so
-there was no 1.340 to double in the first place. What the corrected arm actually
-achieves is in the table above; the question this milestone should have asked is whether
-contrastive training makes MFR − SFR significantly *positive* — creating amino-acid
-discrimination the baseline lacks — rather than whether a ratio built on a broken
-control got larger.
+there was no 1.340 to double in the first place. Corrected, the arm reaches **2.335**
+from that honest 1.037 — so the *magnitude* of the geometric effect was roughly right
+(2.68 vs 2.34) while its *interpretation* was not: it was measured on the same
+stop-codon-bearing negatives the model was trained to avoid. Read alongside finding 3,
+the geometry and the classification now agree for the first time — MFR − SFR is
+significantly positive and the embedding displacement ratio is more than doubled —
+which is the consistency the retracted version only appeared to have.
 
-**6. The specificity question is unresolved.** CFR (the random-substitution control,
-which carries no protein guarantee) also fell, by 0.0090, though not significantly.
+**6. RESOLVED — the gain is specific to protein-preserving edits.** This finding used to
+read "the specificity question is unresolved", because CFR fell by 0.0090 with a CI that
+included zero, leaving open whether the model had learned anything about synonymy or had
+just become sluggish. Corrected, CFR does **not** move (+0.0049, CI [−0.0117, +0.0238])
+while SFR falls significantly, so the difference between them does: SFR − CFR goes from
++0.0193 to **−0.0251**, a paired change of −0.0444 [−0.0751, −0.0169].
+
+After contrastive training the model is significantly **more** robust to a synonymous
+recoding than to a random substitution of exactly the same size. The baseline shows the
+opposite ordering. That is the specificity result this milestone wanted and could not
+establish, and it is only meaningful because CFR, SFR and MFR now change identical
+numbers of nucleotides — 97.51 each.
 So part of the SFR gain is plausibly generic edit tolerance rather than learned
 synonymy invariance. SFR's change is significant and CFR's is not, which is
 suggestive, but a formal specificity test would need a paired SFR-vs-CFR difference
@@ -174,12 +214,18 @@ arms and cancels in the difference. Bootstrapping still clusters on ARO/genome g
 
 ## Verdict against the restated criterion
 
-| criterion | result |
-|---|---|
-| SFR drops significantly | **met** at p=0.3; **not met** at p=0.05/0.1 |
-| macro-F1 within 2 points | **met** — 0.9698, actually +0.3 |
-| MFR does not fall, ESR rises above 1.340 | criterion **withdrawn** — 1.340 was an artifact and the criterion asked the model to increase a ratio that is indistinguishable from zero |
-| MFR − SFR becomes significantly positive | the **replacement** criterion, set in `M3_ROBUSTNESS_REPORT.md`; the baseline is −0.0161 [−0.0454, +0.0276] |
+| criterion | result (corrected) | was (retracted) |
+|---|---|---|
+| SFR drops significantly | **met** at p=0.3 (−0.0395 [−0.0565, −0.0140]); **failed in the wrong direction** at p=0.05, where the arm is significantly *worse* (+0.0034 [+0.0004, +0.0074]) | met at p=0.3, not met at p=0.05/0.1 |
+| macro-F1 within 2 points | **met** — 0.9650, i.e. −0.16 points | met, +0.3 |
+| MFR does not fall | **met and exceeded** — MFR rises significantly, +0.0323 [+0.0105, +0.0590] | "no loss detected", CI wide enough to hide a 4-point drop |
+| ESR rises above 1.340 | criterion **withdrawn** — 1.340 was an artifact, and it asked the model to increase a ratio that is indistinguishable from zero. For reference the arm reaches 2.335 from an honest baseline of 1.037 | "partly met", ESR 2.680 |
+| **MFR − SFR becomes significantly positive** (the replacement criterion, set in `M3_ROBUSTNESS_REPORT.md`) | **met** — +0.0557, paired Δ +0.0718 [+0.0408, +0.1101], against a baseline of −0.0161 [−0.0454, +0.0276] | not established, CI [−0.0173, +0.0688] |
+| CFR does not improve (specificity) | **met** — CFR unchanged (+0.0049, CI includes 0) while SFR falls, so SFR − CFR shifts significantly to −0.0251 | unresolved |
+
+Four of the five live criteria are met, including the one that was the project's
+intended headline. The failure is real and specific: robustness at edit scales far from
+the training scale gets slightly worse, not better.
 
 ## Deviations from the proposal
 

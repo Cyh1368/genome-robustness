@@ -136,10 +136,10 @@ identical in positions *and* identical in nucleotides changed — exact, not app
 | step | what | status |
 |---|---|---|
 | 0 | Decisive cheap control: baseline SFR at p=0.5/0.6/0.7 | **done, job 34953114 — finding REVERSES** |
-| 1 | Fix `missense_recode`; per-condition edit size; edit-size warning; new tests | |
-| 2 | Re-evaluate DNABERT-2 and NT v2 baselines with the corrected generator | |
-| 3 | Re-run λ/p sweep (selection used contaminated negatives) → retrain M5 → retrain M6 → re-evaluate both arms (robustness + flip distance) → `compare_arms` | |
-| 4 | Correct M1, M3, M5, M6, M7, `readme.md`, `MILESTONES.md` | |
+| 1 | Fix `missense_recode`; per-condition edit size; edit-size warning; new tests | **done** — exact parity verified on 9,315 test pairs and all 8,637 train rows |
+| 2 | Re-evaluate DNABERT-2 and NT v2 baselines with the corrected generator | **done** — jobs 34954250, 34954231 |
+| 3 | Re-run λ/p sweep → retrain M5 → retrain M6 → re-evaluate both arms → `compare_arms` | **done** — sweep 34953658, training 34957051/34957422, evals 34957053/54/34957423/24, comparison 34960426 |
+| 4 | Correct M1, M3, M5, M6, M7, `readme.md`, `MILESTONES.md` | **done** |
 
 No re-mine is needed for M6: `mine_hard_positives.py` generates only synonymous
 positives, which are unaffected.
@@ -178,4 +178,45 @@ correct the *models*, not to settle this question.
 
 ## Results of the rerun
 
-_Filled in below as steps complete._
+### The correction inverted the baseline, then strengthened the method
+
+| quantity | retracted | corrected |
+|---|---|---|
+| baseline MFR − SFR | +0.0490 (read as genetic-code signal) | **−0.0161 [−0.0454, +0.0276]** — a null |
+| baseline ESR missense/syn | 1.340 | 1.037 |
+| contrastive MFR − SFR | +0.0827, Δ CI [−0.0173, +0.0688] — *not established* | **+0.0557, Δ +0.0718 [+0.0408, +0.1101]** — established |
+| contrastive SFR p=0.3 | 0.0383 | 0.0363 (unchanged in substance; SFR never used the broken control) |
+| contrastive macro-F1 | 0.9698 (+0.3) | 0.9650 (−0.16) |
+| contrastive CFR | 0.0475 | 0.0614, ns — specificity now demonstrable |
+| hard arm flip-within-12 | 0.1728, Δ −0.032 [−0.087, −0.003] — *improved* | 0.2179, Δ +0.0129 [−0.045, +0.047] — **null, wrong sign** |
+| NT v2 MFR − SFR | +0.0428 | +0.0060 [−0.0113, +0.0356] — a null |
+
+The sweep re-selected the same configuration (λ=1.0, p=0.5) and every λ>0 still beats
+λ=0, so hyperparameter selection was not itself an artifact.
+
+### Net effect on the project's claims
+
+**Strengthened.** The intended headline now works. Under the contaminated control the
+baseline appeared to already possess amino-acid discrimination, so the method could only
+appear to increase an already-positive quantity by an undetectable amount. With the
+baseline corrected to a true null, contrastive training shows a large, detectable effect:
+it **induces** amino-acid discrimination rather than sharpening existing sensitivity.
+Two further claims became provable rather than merely unrefuted — MFR rises significantly
+(anti-collapse met by evidence, not absence of evidence), and CFR does not move while SFR
+falls, so the gain is specific to protein-preserving edits.
+
+**Destroyed.** Hard-positive mining's only significant advantage anywhere in the project
+— worst-case flip distance — vanished, and its point estimate changed sign. Mining is now
+indistinguishable from random positives while costing 0.58 macro-F1 points.
+
+**Unchanged.** SFR, CFR, DFR, macro-F1, all of M4, the frozen split, and the λ/p
+selection.
+
+### Process note
+
+The corrected result is better science than the retracted one on every axis except
+headline size for mining. That is worth saying plainly because it is not the usual
+outcome of a correction: the bug had been *helping* the method look weak and the baseline
+look strong, and removing it made the method look strong and the baseline look weak.
+A correction that improves the primary claim while killing a secondary one is a sign the
+secondary one was never real.

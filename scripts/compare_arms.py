@@ -208,7 +208,12 @@ def main() -> None:
                   f"{r['diff']:>+10.4f}"
                   f"{'[' + format(r['lo95'], '.4f') + ', ' + format(r['hi95'], '.4f') + ']':>24}"
                   f"  {verdict}")
-        out["arms"][name] = res
+        # Merge, don't assign: the flip_distance block is written earlier in this same
+        # iteration and a plain assignment silently dropped it from the JSON on the
+        # first corrected run -- the paired flip numbers printed to the log and were
+        # absent from the file, so the report would have quoted numbers nobody could
+        # re-derive.
+        out["arms"].setdefault(name, {}).update(res)
 
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(out, indent=2) + "\n")

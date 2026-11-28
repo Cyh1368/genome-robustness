@@ -1,0 +1,249 @@
+{
+  "baseline": "results/robustness_baseline_fixed_paired_test.json",
+  "arms": {
+    "contrastive": {
+      "flip_distance": {
+        "flipped_within_budget": {
+          "n_shared_rows": 1863,
+          "n_clusters": 925,
+          "baseline_mean": 0.2050456253354804,
+          "arm_mean": 0.19001610305958133,
+          "diff": -0.015029522275899088,
+          "lo95": -0.04948043201410658,
+          "hi95": 0.010469594788564105,
+          "frac_resamples_favouring_arm": 0.1295
+        },
+        "distance_censored_at_budget_plus_1": {
+          "n_shared_rows": 1863,
+          "n_clusters": 925,
+          "baseline_mean": 11.917874396135266,
+          "arm_mean": 11.997316156736447,
+          "diff": 0.0794417606011809,
+          "lo95": -0.047752257380567806,
+          "hi95": 0.24602353741983984,
+          "frac_resamples_favouring_arm": 0.127
+        }
+      },
+      "sfr_p0.3": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": 0.07579173376274825,
+        "arm_mean": 0.03628556092324209,
+        "diff": -0.03950617283950617,
+        "lo95": -0.05649670989270233,
+        "hi95": -0.01401703261079084,
+        "frac_resamples_favouring_arm": 1.0,
+        "better_direction": "lower",
+        "verdict": "improved"
+      },
+      "sfr_p0.1": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": 0.01320450885668277,
+        "arm_mean": 0.012453032742887815,
+        "diff": -0.0007514761137949543,
+        "lo95": -0.0041066534914361,
+        "hi95": 0.0030656509424381146,
+        "frac_resamples_favouring_arm": 0.652,
+        "better_direction": "lower",
+        "verdict": "no change"
+      },
+      "sfr_p0.05": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": 0.005797101449275362,
+        "arm_mean": 0.009232420826623726,
+        "diff": 0.0034353193773483627,
+        "lo95": 0.00042909621578099833,
+        "hi95": 0.007425600543438525,
+        "frac_resamples_favouring_arm": 0.013,
+        "better_direction": "lower",
+        "verdict": "worse"
+      },
+      "cfr_p0.3": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": 0.05646806226516371,
+        "arm_mean": 0.06140633387010199,
+        "diff": 0.004938271604938273,
+        "lo95": -0.011726670220393637,
+        "hi95": 0.023804359341066793,
+        "frac_resamples_favouring_arm": 0.335,
+        "better_direction": "lower",
+        "verdict": "no change"
+      },
+      "mfr_p0.3": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": 0.0596886741814278,
+        "arm_mean": 0.09200214707461085,
+        "diff": 0.03231347289318304,
+        "lo95": 0.010466818132030445,
+        "hi95": 0.059043521314760074,
+        "frac_resamples_favouring_arm": 1.0,
+        "better_direction": "higher",
+        "verdict": "improved"
+      },
+      "dfr_combined": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": 0.002308105206655931,
+        "arm_mean": 0.002737520128824477,
+        "diff": 0.0004294149221685454,
+        "lo95": -0.0015161432705667417,
+        "hi95": 0.0022624943416295683,
+        "frac_resamples_favouring_arm": 0.6745,
+        "better_direction": "higher",
+        "verdict": "no change"
+      },
+      "mfr_minus_sfr_p0.3": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": -0.01610305958132045,
+        "arm_mean": 0.05571658615136876,
+        "diff": 0.07181964573268922,
+        "lo95": 0.040842359377058914,
+        "hi95": 0.11014038825228348,
+        "frac_resamples_favouring_arm": 1.0,
+        "better_direction": "higher",
+        "verdict": "improved"
+      },
+      "sfr_minus_cfr_p0.3": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": 0.01932367149758454,
+        "arm_mean": -0.025120772946859906,
+        "diff": -0.04444444444444445,
+        "lo95": -0.07508221611233827,
+        "hi95": -0.01690134710703244,
+        "frac_resamples_favouring_arm": 1.0,
+        "better_direction": "lower",
+        "verdict": "improved"
+      }
+    },
+    "hard": {
+      "flip_distance": {
+        "flipped_within_budget": {
+          "n_shared_rows": 1863,
+          "n_clusters": 925,
+          "baseline_mean": 0.2050456253354804,
+          "arm_mean": 0.21792807300053677,
+          "diff": 0.01288244766505636,
+          "lo95": -0.04525679188799856,
+          "hi95": 0.046651647474897424,
+          "frac_resamples_favouring_arm": 0.6775
+        },
+        "distance_censored_at_budget_plus_1": {
+          "n_shared_rows": 1863,
+          "n_clusters": 925,
+          "baseline_mean": 11.917874396135266,
+          "arm_mean": 11.746108427267847,
+          "diff": -0.17176596886741816,
+          "lo95": -0.37310900438526046,
+          "hi95": 0.13315876056873177,
+          "frac_resamples_favouring_arm": 0.8765
+        }
+      },
+      "sfr_p0.3": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": 0.07579173376274825,
+        "arm_mean": 0.043478260869565216,
+        "diff": -0.03231347289318304,
+        "lo95": -0.04710565825032003,
+        "hi95": -0.01377956919145164,
+        "frac_resamples_favouring_arm": 1.0,
+        "better_direction": "lower",
+        "verdict": "improved"
+      },
+      "sfr_p0.1": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": 0.01320450885668277,
+        "arm_mean": 0.015780998389694042,
+        "diff": 0.002576489533011271,
+        "lo95": -0.0015102481121898597,
+        "hi95": 0.006173886244077577,
+        "frac_resamples_favouring_arm": 0.0985,
+        "better_direction": "lower",
+        "verdict": "no change"
+      },
+      "sfr_p0.05": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": 0.005797101449275362,
+        "arm_mean": 0.011057434245840044,
+        "diff": 0.005260332796564681,
+        "lo95": 0.00043124568197520083,
+        "hi95": 0.010019363113649662,
+        "frac_resamples_favouring_arm": 0.0105,
+        "better_direction": "lower",
+        "verdict": "worse"
+      },
+      "cfr_p0.3": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": 0.05646806226516371,
+        "arm_mean": 0.07074610842726783,
+        "diff": 0.014278046162104133,
+        "lo95": -0.009219208931905651,
+        "hi95": 0.03793445878848064,
+        "frac_resamples_favouring_arm": 0.1925,
+        "better_direction": "lower",
+        "verdict": "no change"
+      },
+      "mfr_p0.3": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": 0.0596886741814278,
+        "arm_mean": 0.10112721417069244,
+        "diff": 0.041438539989264625,
+        "lo95": 0.019340085726029008,
+        "hi95": 0.06906996014871004,
+        "frac_resamples_favouring_arm": 1.0,
+        "better_direction": "higher",
+        "verdict": "improved"
+      },
+      "dfr_combined": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": 0.002308105206655931,
+        "arm_mean": 0.003757380568974772,
+        "diff": 0.0014492753623188404,
+        "lo95": -0.0011115451388888891,
+        "hi95": 0.0036197430609263546,
+        "frac_resamples_favouring_arm": 0.88,
+        "better_direction": "higher",
+        "verdict": "no change"
+      },
+      "mfr_minus_sfr_p0.3": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": -0.01610305958132045,
+        "arm_mean": 0.057648953301127216,
+        "diff": 0.07375201288244766,
+        "lo95": 0.041983501600590986,
+        "hi95": 0.11360140653357531,
+        "frac_resamples_favouring_arm": 1.0,
+        "better_direction": "higher",
+        "verdict": "improved"
+      },
+      "sfr_minus_cfr_p0.3": {
+        "n_shared_rows": 1863,
+        "n_clusters": 925,
+        "baseline_mean": 0.01932367149758454,
+        "arm_mean": -0.027267847557702632,
+        "diff": -0.04659151905528717,
+        "lo95": -0.08363826034649403,
+        "hi95": -0.011230766778510119,
+        "frac_resamples_favouring_arm": 0.999,
+        "better_direction": "lower",
+        "verdict": "improved"
+      }
+    }
+  },
+  "reps": 2000,
+  "seed": 0,
+  "timestamp_utc": "2026-11-28T17:54:26+00:00",
+  "note": "paired cluster bootstrap; variants are model-independent so arms are paired on identical recodings of identical genes"
+}
