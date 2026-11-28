@@ -186,10 +186,17 @@ direction, and it is the dominant one in both backbones.
 ## Expected vs. found
 
 Expected: a second data point on whether the M3 fragility findings generalise. Found:
-they do, closely, on SFR/MFR/MFR−SFR and on the class asymmetry. Two things came out
+the fragility itself generalises closely on SFR (0.0758 vs 0.0772) and on the class
+asymmetry, and so does the *absence* of genetic-code sensitivity once the control is
+corrected — MFR − SFR is +0.0060 [−0.0113, +0.0356] here against −0.0161
+[−0.0454, +0.0276] for DNABERT-2, both null and disagreeing in sign. An earlier version
+of this section claimed the findings generalised "closely, on SFR/MFR/MFR−SFR"; the
+MFR−SFR half of that was the two models agreeing on an artifact. Three things came out
 differently than expected: NT's tokenizer is k-mer rather than per-nucleotide (which
-changed the compute plan), and NT's DFR is 16x DNABERT-2's (which required walking
-back part of M3's framing).
+changed the compute plan), NT's DFR is 16x DNABERT-2's (which required walking back part
+of M3's framing), and NT responds more strongly than DNABERT-2 to edit magnitude
+(CFR 0.0793 vs 0.0565) while matching it on synonymous sensitivity — so SFR is the
+replicated quantity and response to raw edit size is roughly model-specific.
 
 ## Deviations from the proposal
 

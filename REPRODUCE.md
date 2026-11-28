@@ -346,9 +346,97 @@ was actually hit:
 * The MEGARes column of the proposal's Table 1 / Figure 1 cannot be regenerated
   from this repository: no MEGARes pipeline or data is tracked. Only the CARD
   side exists in code.
-* Milestone M4 (minimum flip distance) and M5 (contrastive objective) have no
-  implementation yet. `scripts/variants.py` now supplies all four perturbation
-  families the plan needs; the search and the training loop do not exist.
-* The proposal's success criterion is stated in terms of an SFR drop that the
-  measured baseline makes unreachable; see the M3 report for the proposed
-  restatement.
+* Milestones M1-M7 are all implemented and run. Remaining gaps are experimental,
+  not missing code:
+  - **Seed replicates.** The proposal specifies 3 seeds; everything here is 1 seed.
+    Several corrected intervals are wide enough that "not detected" is not "absent"
+    -- baseline MFR - SFR spans -0.045 to +0.028, so an effect of about the size
+    originally claimed is not excluded, only its sign is.
+  - **Contrastive arm on NT v2.** M7 ran the baseline only.
+  - **tau sweep.** Fixed at 0.1 throughout.
+  - **Flip-distance budget.** Budget 12 right-censors 79.5% of rows, which is why the
+    paired distance test cannot resolve anything; budget ~20 would.
+  - **Grouped split by ARO family.** Near-identical alleles can straddle train/test.
+  - **MEGARes multi-class.** Deferred by the project owner.
+
+
+## Rerunning after the missense_recode correction
+
+`INVALIDATION_missense_recode.md` explains why this exists. Read it before changing
+`scripts/variants.py`: the control it describes was wrong for most of this project and
+two test suites said nothing, because they checked a surrogate for the property they
+claimed.
+
+The invariants that must hold, all asserted by `scripts/test_eval_metrics.py`:
+
+```
+python scripts/test_eval_metrics.py     # includes the edit-size guard tests
+python scripts/test_variants.py
+```
+
+`missense_recode(seq, p, rng, reference)` takes the synonymous variant as `reference`
+and forces each edited codon to the Hamming distance the reference used there, excluding
+stop codons. Parity is therefore exact, not approximate: 97.51 nt vs 97.51 nt on the
+frozen test split, max per-pair difference 0. If you change either generator, that
+parity is the thing to re-verify -- `warn_on_edit_size_mismatch()` will shout if a
+comparison ever exceeds 5%, and its own tests exercise the real function against the
+historical 2.082 ratio.
+
+Full corrected chain:
+
+```sh
+# 0. Dose-response control. No code change needed -- larger p on an existing
+#    checkpoint. This is the experiment that settled the invalidation for the price of
+#    one eval job, and it is the one to copy for any future "is this confounded by edit
+#    size?" question.
+sbatch --export=ALL,MODEL_PATH=outputs/card_amr_binary_dnabert2,\
+TAG=baseline_sizecontrol_p0.5_0.7,P_VALUES="0.5 0.6 0.7" scripts/eval_card_robustness.sbatch
+
+# 1. Baselines, corrected generator. EXPECT_VARIANTS_SHA pins the generator across
+#    arms; without it a drift in variants.py silently changes MFR/ESR mid-comparison.
+VSHA=$(sha256sum scripts/variants.py | cut -d" " -f1)
+sbatch --export=ALL,MODEL_PATH=outputs/card_amr_binary_dnabert2,\
+TAG=baseline_fixed_paired_test,EXPECT_VARIANTS_SHA=$VSHA scripts/eval_card_robustness.sbatch
+sbatch --export=ALL,TAG=ntv2_fixed_test,EXPECT_VARIANTS_SHA=$VSHA \
+    scripts/eval_card_nt_robustness.sbatch
+
+# 2. Sweep, then both arms, then the paired comparison. Pass "none" for the sweep id
+#    once it has finished -- Slurm drops completed jobs from its dependency table and
+#    then reports an opaque "Job dependency problem".
+sbatch scripts/sweep_card_contrastive.sbatch
+sh scripts/run_fixed_arms.sh <sweep_job_id|none> 1.0 0.5 fixed
+```
+
+`run_fixed_arms.sh` reuses `data/mined/train_hard_p0.5.tsv` rather than re-mining: the
+miner emits only synonymous positives, which this fix cannot affect. It refuses to start
+if the mined file for the requested p is missing, because silently training a duplicate
+random arm is exactly how the first corrected attempt failed while reporting exit 0.
+
+Compare arms (CPU only, reads the per-row blocks the eval jobs wrote):
+
+```sh
+sbatch --export=ALL,BASE_ROB=results/robustness_baseline_fixed_paired_test.json,\
+BASE_FLIP=results/flip_distance_dnabert2_card_test.json,\
+ARMS="contrastive=results/robustness_contrastive_fixed_test.json hard=results/robustness_hard_fixed_test.json",\
+ARMS_FLIP="contrastive=results/flip_distance_contrastive_fixed.json hard=results/flip_distance_hard_fixed.json",\
+OUT=results/arm_comparison_fixed.json scripts/compare_arms.sbatch
+```
+
+Print any set of robustness JSONs side by side, with per-condition edit sizes next to
+every flip rate:
+
+```sh
+python scripts/report_robustness.py \
+    baseline=results/robustness_baseline_fixed_paired_test.json \
+    contrastive=results/robustness_contrastive_fixed_test.json --p 0.3 --dose
+```
+
+Two environment traps hit while building the above, both because a script invented its
+own setup instead of copying a working one:
+
+* `module reset` restores StdEnv without an addressable version, so `module load
+  StdEnv/2020` afterwards fails, and `module load python/3.9` then fails too. CPU-only
+  jobs should use the venv and no modules, as `run_card_nt.sbatch` does.
+* `srun --overlap` inside a job that set `--mem=` dies with "SLURM_MEM_PER_CPU,
+  SLURM_MEM_PER_GPU and SLURM_MEM_PER_NODE are mutually exclusive". Just run python
+  directly; the job is already inside its allocation.

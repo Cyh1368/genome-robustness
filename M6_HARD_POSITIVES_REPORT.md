@@ -171,11 +171,19 @@ agreement. Whatever mining changed, it was not the coarse representation geometr
 
 ## Verdict
 
-The proposal's expectation is **partly confirmed**: mining is the only arm that
-significantly improves the worst-case metric, which is the metric the proposal said
-mining should target. It is **not confirmed** as "mining is better": the head-to-head
-margin is inside the noise, the accuracy cost is real, and small-edit robustness
-regresses.
+**Corrected: the proposal's expectation is not confirmed.** The retracted verdict here
+read "partly confirmed: mining is the only arm that significantly improves the worst-case
+metric". That single significant improvement was the whole case for mining, and it
+disappeared when the training negatives stopped containing premature stop codons.
+
+With clean negatives: mining is not significantly better than random positives on any
+metric measured; on worst-case flip distance its point estimate is worse than both the
+random arm and the unmodified baseline; it costs 0.58 macro-F1 points relative to the
+random arm; and it roughly doubles the small-edit regression that the objective already
+produces on its own. The defensible statement is that hard-positive mining, as specified
+in the proposal, does not earn its extra GPU hour on this task — and that this milestone's
+original positive verdict was an artifact of a broken control rather than a weak signal
+the method genuinely produced.
 
 ## Deviations from the proposal
 
