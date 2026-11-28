@@ -282,6 +282,12 @@ def make_compute_metrics():
 
     def f(eval_pred):
         logits, labels = eval_pred
+        # Defensive: HF hands compute_metrics every non-loss model output, so a
+        # model that returns extras arrives here as a tuple.
+        if isinstance(logits, (tuple, list)):
+            logits = logits[0]
+        logits = np.asarray(logits)
+        labels = np.asarray(labels).reshape(-1)
         pred = np.argmax(logits, axis=-1)
         return {
             "accuracy": accuracy_score(labels, pred),
@@ -355,9 +361,17 @@ class ContrastiveTrainer(Trainer):
         # purely because its penalty term is bigger.
         anchor_only = con_mask is None
 
+        # Hidden states are requested only when the contrastive term actually
+        # needs them. Requesting them unconditionally breaks evaluation: 4.29's
+        # prediction_step builds "logits" as every non-loss output
+        # (tuple(v for k, v in outputs.items() if k not in ignore_keys + ["loss"])),
+        # so output_hidden_states=True makes predictions the PAIR (logits,
+        # hidden_states) and compute_metrics then dies on an inhomogeneous array.
+        # It also wastes memory holding 13 layers of activations during eval.
+        need_hidden = (not anchor_only) and self.lambda_con != 0.0
         # One forward over the stacked 3B batch; hidden states are reused for the
         # contrastive term so the objective costs one pass, not two.
-        outputs = model(**inputs, output_hidden_states=True)
+        outputs = model(**inputs, output_hidden_states=need_hidden)
         # logits are 3B rows while labels exist only for the anchor block.
         loss_cls = torch.nn.functional.cross_entropy(outputs.logits[:b], labels)
 
