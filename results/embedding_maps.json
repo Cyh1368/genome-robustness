@@ -1,0 +1,26 @@
+{
+  "p": 0.3,
+  "variant_seed": 0,
+  "n_genes": 300,
+  "models": {
+    "baseline": {
+      "projection": "umap",
+      "mean_dist_anchor_to_synonymous": 2.1344363689422607,
+      "mean_dist_anchor_to_missense": 2.034336805343628,
+      "median_dist_anchor_to_synonymous": 1.5758178234100342,
+      "median_dist_anchor_to_missense": 1.2818894386291504,
+      "ratio_missense_over_synonymous": 0.9531025886535645,
+      "frac_genes_missense_closer_than_syn": 0.5866666666666667
+    },
+    "contrastive": {
+      "projection": "umap",
+      "mean_dist_anchor_to_synonymous": 1.4966156482696533,
+      "mean_dist_anchor_to_missense": 3.5062997341156006,
+      "median_dist_anchor_to_synonymous": 1.4087302684783936,
+      "median_dist_anchor_to_missense": 3.4815542697906494,
+      "ratio_missense_over_synonymous": 2.3428192138671875,
+      "frac_genes_missense_closer_than_syn": 0.04
+    }
+  },
+  "timestamp_utc": "2026-11-28T20:55:14+00:00"
+}

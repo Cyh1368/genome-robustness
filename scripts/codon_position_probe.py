@@ -398,23 +398,32 @@ def main() -> int:
             # produced a variant. Keeping a gene for the easy cells and dropping it for the
             # hard ones would leave the small cells (pos1_syn) measured on a different, and
             # systematically shorter, gene set than the large ones.
-            built: dict[tuple[int, str], str] = {}
+            built: dict[tuple[int, str], list[str]] = {}
             for q in (0, 1, 2):
                 for cls in ("syn", "missense"):
-                    v = positional_multi_edit(
-                        seq, q, cls, n_edits,
-                        random.Random(f"{args.seed}:{_i}:{q}:{cls}"))
-                    if v is None:
+                    vs = []
+                    # Feasibility does not depend on the replicate -- positional_multi_edit
+                    # draws from the same option set every time -- so a gene either yields
+                    # multi_per_cell variants for a cell or none. That is what makes the
+                    # all-cells check below sufficient.
+                    for rep in range(max(1, args.multi_per_cell)):
+                        v = positional_multi_edit(
+                            seq, q, cls, n_edits,
+                            random.Random(f"{args.seed}:{_i}:{q}:{cls}:{rep}"))
+                        if v is not None:
+                            vs.append(v)
+                    if not vs:
                         infeasible[(q, cls)] += 1
                     else:
-                        built[(q, cls)] = v
+                        built[(q, cls)] = vs
             keys = [(q, c) for q in (0, 1, 2) for c in ("syn", "missense")
                     if (q, c) != (1, "syn")]
             if any(k not in built for k in keys):
                 continue
             for k in keys:
-                cells_m[k].append(built[k])
-                anchor_m[k].append(seq)
+                for v in built[k]:
+                    cells_m[k].append(v)
+                    anchor_m[k].append(seq)
         a_seqs = sorted(set(s for v in anchor_m.values() for s in v))
         a_pred, _ = encode_batch(model, tokenizer, a_seqs, device, args.max_length,
                                  args.batch_size)
@@ -445,6 +454,7 @@ def main() -> int:
                     "n_variants": len(vs), "flip_rate": rate,
                     "half_width_1_96se": 1.96 * float(np.sqrt(
                         rate * (1 - rate) / len(vs))),
+                    "n_genes": len(anchor_m[key]),
                     "genes_infeasible_for_this_cell": infeasible[key],
                     "edits_per_variant": n_edits,
                 }
