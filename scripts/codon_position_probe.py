@@ -103,25 +103,51 @@ def read_rows(data_dir: Path, split: str):
     return [(r[0], int(r[1])) for r in rows]
 
 
-def measure_alignment(tokenizer, seq: str, max_length: int) -> dict:
-    """Verify one token per nucleotide before any position label is trusted."""
+def token_spans(tokenizer, seq: str, max_length: int) -> dict:
+    """Map every non-special token to the nucleotide span it covers.
+
+    DNABERT-2 is NOT one-token-per-nucleotide. Measured on the frozen test split it is a
+    4096-entry variable-length k-mer BPE at 0.2123 tokens/nt -- 'ATGGCTTTTAAG' becomes
+    ['ATG', 'GCTTTTAA', 'G']. The assumption that it was per-nucleotide lived in the first
+    version of this script and would have put every integrated-gradients value on the
+    wrong nucleotide, silently, since nothing raises.
+
+    The mapping is recoverable because this tokenizer's tokens concatenate back to the
+    sequence exactly (verified over 400 frozen-test genes): token i covers nucleotides
+    [start_i, end_i) where the starts are cumulative token lengths. That is only valid
+    while the round-trip holds, so it is checked here rather than assumed, and callers get
+    `roundtrip_exact` to gate on.
+
+    The consequence for the proposal's request is real and is reported rather than hidden:
+    a mean token covers ~4.7 nucleotides, so this tokenizer cannot resolve sensitivity to a
+    single nucleotide. Codon-position attribution is therefore partly smeared, and
+    `frac_nts_in_boundary_crossing_tokens` quantifies how much.
+    """
     enc = tokenizer(seq, add_special_tokens=True, truncation=True,
                     max_length=max_length, return_tensors="pt")
     ids = enc["input_ids"][0]
-    n_tok = int((enc["attention_mask"][0] == 1).sum())
-    # Strip leading/trailing specials by decoding each token and keeping those that
-    # map to a single base.
-    per_token = [tokenizer.decode([t]) for t in ids.tolist()]
-    base_pos, token_to_nt = {}, {}
-    cursor = 0
-    for i, txt in enumerate(per_token):
-        if len(txt) == 1 and txt.upper() in BASES:
-            token_to_nt[i] = cursor
-            cursor += 1
-    return {"n_tokens_non_special": cursor, "seq_len": len(seq),
-            "tokens_per_nt": cursor / len(seq),
-            "one_token_per_nt": cursor == len(seq),
-            "token_to_nt": token_to_nt}
+    keep = enc["attention_mask"][0].bool()
+    ids = ids[keep].tolist()
+    specials = set(getattr(tokenizer, "all_special_ids", []) or [])
+    toks = [tokenizer.convert_ids_to_tokens(t) for t in ids if t not in specials]
+    spans: list[tuple[int, int, int]] = []
+    cur = 0
+    for i, txt in enumerate(toks):
+        spans.append((i, cur, cur + len(txt)))
+        cur += len(txt)
+    joined = "".join(toks)
+    covered = cur
+    return {
+        "tokens": toks,
+        "spans": spans,
+        "n_covered": covered,
+        "seq_len": len(seq),
+        "tokens_per_nt": len(toks) / len(seq),
+        # Truncation is not hypothetical: 6 of 1863 frozen-test genes exceed 512 tokens.
+        "truncated": covered < len(seq),
+        "roundtrip_exact": joined == seq[:covered],
+        "nt_to_token": {p: i for (i, a, b) in spans for p in range(a, b)},
+    }
 
 
 def encode_batch(model, tokenizer, seqs, device, max_length, batch_size):
@@ -194,17 +220,20 @@ def main() -> int:
     valid = [(i, s, y) for i, (s, y) in enumerate(rows) if is_valid_cds(s)]
     print(f"{len(rows)} rows, {len(valid)} valid CDS")
 
-    # ---- alignment gate: refuse to label positions on a k-mer tokenizer ----
-    align = measure_alignment(tokenizer, valid[0][1], args.max_length)
-    print(f"tokenizer: {align['n_tokens_non_special']} base-tokens for a "
-          f"{align['seq_len']}-nt sequence "
-          f"({align['tokens_per_nt']:.3f} tokens/nt)")
-    if not align["one_token_per_nt"]:
+    # ---- tokenizer geometry, measured not assumed ----
+    # This is REPORTED for every run, but it gates only integrated gradients. The
+    # substitution probe encodes whole variant sequences and never maps a value back to a
+    # nucleotide, so tokenizer granularity cannot affect it -- the first version of this
+    # script gated both and so refused to run a measurement that needed no gating.
+    geom = token_spans(tokenizer, valid[0][1], args.max_length)
+    print(f"tokenizer: {geom['tokens_per_nt']:.4f} tokens/nt "
+          f"(mean token {1 / max(geom['tokens_per_nt'], 1e-9):.2f} nt); "
+          f"round-trip exact: {geom['roundtrip_exact']}")
+    if not geom["roundtrip_exact"]:
         raise SystemExit(
-            f"ERROR: this tokenizer is not one-token-per-nucleotide "
-            f"({align['tokens_per_nt']:.3f} tokens/nt). Codon-position labels would be "
-            f"scrambled. NT v2 uses a 6-mer tokenizer and needs a different mapping "
-            f"before this probe means anything.")
+            "ERROR: tokens do not concatenate back to the sequence, so no nucleotide "
+            "mapping can be recovered and integrated gradients would be attributed to "
+            "arbitrary positions.")
 
     rng = random.Random(args.seed)
     genes = rng.sample(valid, min(args.n_genes, len(valid)))
@@ -282,20 +311,41 @@ def main() -> int:
     ig_summary: dict = {}
     if not args.skip_ig:
         per_pos: dict[int, list[float]] = defaultdict(list)
+        n_boundary_crossing = 0
+        n_nt_total = 0
+        n_truncated_skipped = 0
         ig_genes = rng.sample(genes, min(args.ig_genes, len(genes)))
         gp, _ = encode_batch(model, tokenizer, [g[1] for g in ig_genes], device,
                              args.max_length, args.batch_size)
         for n, (_, seq, _lab) in enumerate(ig_genes):
+            geom = token_spans(tokenizer, seq, args.max_length)
+            if geom["truncated"]:
+                # The tail of a truncated gene is never seen by the model, so its
+                # attribution would be zero-by-absence rather than zero-by-insensitivity.
+                n_truncated_skipped += 1
+                continue
             mag = integrated_gradients(model, tokenizer, seq, int(gp[n]), device,
                                        args.max_length, args.ig_steps)
-            t2n = measure_alignment(tokenizer, seq, args.max_length)["token_to_nt"]
-            for tok, nt in t2n.items():
-                if nt < 3 or tok >= len(mag):
-                    continue                      # start codon excluded
-                ci = (nt - 3) // 3 + 1            # interior codon index, 1-based
-                if ci >= len(codons(seq)) - 1:
-                    continue                      # terminal stop excluded
-                per_pos[(nt - 3) % 3].append(float(mag[tok]))
+            # A token's attribution is spread evenly over the nucleotides it covers, which
+            # conserves the total and states plainly that nothing inside a token is
+            # resolved. Assigning a whole token's magnitude to its first nucleotide would
+            # instead invent single-nucleotide precision the model does not have.
+            for (ti, a, b) in geom["spans"]:
+                if ti >= len(mag):
+                    continue
+                share = float(mag[ti]) / (b - a)
+                for p in range(a, b):
+                    if p < 3:
+                        continue                  # start codon excluded
+                    ci = (p - 3) // 3 + 1
+                    if ci >= len(codons(seq)) - 1:
+                        continue                  # terminal stop excluded
+                    per_pos[(p - 3) % 3].append(share)
+                    n_nt_total += 1
+                    # A token whose nucleotides fall in different codons cannot be
+                    # assigned to one codon position at all.
+                    if (b - a) > 1 and ((a - 3) // 3) != ((b - 1 - 3) // 3):
+                        n_boundary_crossing += 1
             if (n + 1) % 25 == 0:
                 print(f"  IG {n + 1}/{len(ig_genes)} genes")
         means = {f"pos{q + 1}": float(np.mean(per_pos[q])) for q in (0, 1, 2)}
@@ -303,18 +353,33 @@ def main() -> int:
                 for q in (0, 1, 2)}
         ig_summary = {"mean_abs_ig_by_codon_position": means,
                       "sem_by_codon_position": sems,
-                      "n_token_attributions": {f"pos{q + 1}": len(per_pos[q])
-                                               for q in (0, 1, 2)},
-                      "steps": args.ig_steps, "n_genes": len(ig_genes),
-                      "baseline": "zero embedding"}
+                      "n_nt_attributions": {f"pos{q + 1}": len(per_pos[q])
+                                            for q in (0, 1, 2)},
+                      "steps": args.ig_steps, "n_genes": len(ig_genes) - n_truncated_skipped,
+                      "n_genes_skipped_truncated": n_truncated_skipped,
+                      "baseline": "zero embedding",
+                      "tokens_per_nt": geom["tokens_per_nt"],
+                      # How much of the attribution comes from a token that straddles a
+                      # codon boundary, i.e. cannot be assigned to one codon position at
+                      # all. The proposal's question is unanswerable below this floor.
+                      "frac_nts_in_codon_boundary_crossing_tokens":
+                          n_boundary_crossing / max(1, n_nt_total),
+                      "resolution_caveat": (
+                          "Attribution is spread evenly across each token's nucleotides. "
+                          "With a mean token length above 4 nt, several codon positions "
+                          "share a single attribution value, so IG here measures coarse "
+                          "positional sensitivity, not per-nucleotide importance."),
+                      }
         print("  IG by codon position:", {k: round(v, 5) for k, v in means.items()})
+        print(f"  {ig_summary['frac_nts_in_codon_boundary_crossing_tokens']:.3f} of "
+              f"attributed nucleotides sit in a token crossing a codon boundary")
 
     out = {
         "model_path": args.model_path, "data_dir": str(args.data_dir),
         "split": args.split, "seed": args.seed,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "tokenizer_alignment": {k: v for k, v in align.items()
-                                if k != "token_to_nt"},
+        "tokenizer_geometry": {k: v for k, v in geom.items()
+                               if k not in ("tokens", "spans", "nt_to_token")},
         "n_genes_probe": len(genes), "subs_per_cell": args.subs_per_cell,
         "positional_substitution_probe": probe,
         "integrated_gradients": ig_summary,

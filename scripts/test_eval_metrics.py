@@ -320,6 +320,40 @@ def main() -> int:
     else:
         print("  SKIP  results/ artifacts absent; grouping test needs them")
 
+    print("\nk-mer token -> nucleotide mapping (regression)")
+    # DNABERT-2 is a 4096-entry variable-length k-mer BPE at 0.2123 tokens/nt, NOT
+    # one-token-per-nucleotide. The probe's first version assumed per-nucleotide; its gate
+    # caught that, but the gate itself was then wrong (it decoded single tokens and looked
+    # for one-base strings, so it reported 0.000 tokens/nt and blocked even the
+    # substitution probe, which needs no mapping at all). Both failure modes are pinned.
+    tok_dir = REPO / "outputs/card_amr_binary_dnabert2"
+    if (tok_dir / "tokenizer_config.json").exists():
+        from transformers import AutoTokenizer
+        from codon_position_probe import token_spans
+        tk = AutoTokenizer.from_pretrained(tok_dir, trust_remote_code=True)
+        gene = ("ATG" + "".join(SENSE_CODONS[i % len(SENSE_CODONS)]
+                                for i in range(120)) + "TAA")
+        g = token_spans(tk, gene, 512)
+        check("k-mer tokens concatenate back to the sequence", g["roundtrip_exact"])
+        check("token spans tile the sequence with no gap or overlap",
+              all(a == (0 if k == 0 else g["spans"][k - 1][2]) and b > a
+                  for k, (i, a, b) in enumerate(g["spans"])))
+        check("every covered nucleotide maps to exactly one token",
+              set(g["nt_to_token"]) == set(range(g["n_covered"])))
+        check("DNABERT-2 really is a k-mer tokenizer, not per-nucleotide",
+              g["tokens_per_nt"] < 0.5, )
+        # A realistic long sequence, not poly-A: "A"*4000 compresses into few enough
+        # tokens to fit inside 512, so it does not exercise truncation at all and the
+        # first version of this check failed for the wrong reason.
+        long_gene = "ATG" + "".join(SENSE_CODONS[i % len(SENSE_CODONS)]
+                                    for i in range(2000)) + "TAA"
+        check("the probe would notice a truncating sequence",
+              token_spans(tk, long_gene, 512)["truncated"])
+        check("and does not flag an ordinary-length gene as truncated",
+              not g["truncated"])
+    else:
+        print("  SKIP  tokenizer absent; k-mer mapping test needs the staged model")
+
     print("\nflip-distance helpers")
     from flip_distance import apply_edit, candidate_edits
     rng0 = random.Random(0)

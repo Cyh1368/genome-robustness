@@ -1,0 +1,43 @@
+{
+  "n_baseline_single_edit_genes": 20,
+  "budget": 12,
+  "flip_distance_distribution": {
+    "baseline": {
+      "d=1": 20
+    },
+    "contrastive": {
+      "d=9-budget": 5,
+      "d=4-8": 8,
+      ">budget": 4,
+      "d=1": 1,
+      "d=3": 2
+    },
+    "hard": {
+      ">budget": 3,
+      "d=4-8": 7,
+      "d=9-budget": 5,
+      "d=3": 2,
+      "d=1": 3
+    }
+  },
+  "enrichment": {
+    "baseline": {
+      "codon_position_3": 0.995097701342923,
+      "transitions": 0.9793730165456583,
+      "first_quartile": 0.999717705445302
+    },
+    "contrastive": {
+      "codon_position_3": 0.9652256207200667,
+      "transitions": 1.0258278912219196,
+      "first_quartile": 1.3369933088471908
+    }
+  },
+  "flips_per_model": {
+    "baseline": 2185,
+    "contrastive": 227
+  },
+  "genes_with_flips_per_model": {
+    "baseline": 20,
+    "contrastive": 1
+  }
+}
