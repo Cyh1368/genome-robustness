@@ -295,6 +295,24 @@ def main() -> int:
         rowvals["shift_synonymous"][i] = float(np.mean(shift_syn[i])) if shift_syn[i] else np.nan
         rowvals["shift_destructive"][i] = float(np.mean(shift_dest[i])) if shift_dest[i] else np.nan
         rowvals["shift_missense"][i] = float(np.mean(shift_miss[i])) if shift_miss[i] else np.nan
+        # Paired per-row differences. cluster_bootstrap resamples ARO families and
+        # averages whatever columns exist, so expressing the difference as its own
+        # per-row column gives it a properly PAIRED interval for free -- the same
+        # gene, seed, codon positions and nucleotide budget on both sides.
+        #
+        # This matters more than it looks. The retracted +0.049 MFR-SFR and the
+        # corrected -0.016 are both point estimates; without a paired interval neither
+        # can be called a finding, and separate CIs on MFR and SFR cannot settle a
+        # difference between them. Note also that ESR is a ratio of means, so the
+        # paired companion reported here is the difference of shifts, not a ratio.
+        for p_ in args.p_values:
+            rowvals[f"mfr_minus_sfr_p{p_:g}"][i] = (
+                rowvals[f"mfr_p{p_:g}"][i] - rowvals[f"sfr_p{p_:g}"][i])
+            rowvals[f"sfr_minus_cfr_p{p_:g}"][i] = (
+                rowvals[f"sfr_p{p_:g}"][i] - rowvals[f"cfr_p{p_:g}"][i])
+        if np.isfinite(rowvals["shift_missense"][i]) and np.isfinite(rowvals["shift_synonymous"][i]):
+            rowvals["shift_missense_minus_syn"][i] = (
+                rowvals["shift_missense"][i] - rowvals["shift_synonymous"][i])
         print(f"  encoded variants for row {n + 1}/{len(valid_idx)}", end="\r", flush=True)
     print()
 
@@ -348,6 +366,14 @@ def main() -> int:
                                                   else float("nan")),
             "ratio_missense_over_synonymous": (mean("shift_missense") / syn_norm
                                                if syn_norm else float("nan")),
+        },
+        # Paired point estimates to sit next to their intervals in bootstrap95.
+        "paired_differences": {
+            **{f"mfr_minus_sfr_p{p:g}": mean(f"mfr_minus_sfr_p{p:g}")
+               for p in args.p_values},
+            **{f"sfr_minus_cfr_p{p:g}": mean(f"sfr_minus_cfr_p{p:g}")
+               for p in args.p_values},
+            "shift_missense_minus_synonymous": mean("shift_missense_minus_syn"),
         },
         "by_label": {},
     }
