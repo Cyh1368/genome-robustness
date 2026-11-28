@@ -330,6 +330,22 @@ def main() -> int:
         result["bootstrap95"] = cluster_bootstrap(rowvals, groups, valid_idx,
                                                   args.bootstrap, args.seed)
 
+    # Per-row values, so two models evaluated on this split can be compared
+    # PAIRWISE. Variants are seeded from (seed, row index, p) and not from the
+    # model, so every arm sees bit-identical recodings of bit-identical genes; the
+    # two runs are therefore paired observations, not independent samples. That
+    # matters a lot here: with per-arm CIs the baseline and contrastive SFR
+    # intervals overlap slightly and the honest summary would have to be
+    # "inconclusive", while the paired difference is far better determined because
+    # the dominant variance term -- which genes are hard -- cancels.
+    # NaN becomes null; json has no NaN literal.
+    result["per_row"] = {
+        metric: {str(i): (None if not np.isfinite(v) else float(v))
+                 for i, v in sorted(table.items())}
+        for metric, table in rowvals.items()
+    }
+    result["per_row_groups"] = {str(i): groups[i] for i in valid_idx}
+
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2) + "\n")
