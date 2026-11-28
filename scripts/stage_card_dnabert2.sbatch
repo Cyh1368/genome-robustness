@@ -10,6 +10,8 @@
 #   * CARD nucleotide reference archive  https://card.mcmaster.ca/latest/data
 #   * four NCBI RefSeq reference genomes (.fna.gz + .gff.gz)
 # Writes data/card_amr_binary/{train,dev,test}.csv with header "sequence,label".
+# The canonical frozen copy lives in data/frozen/card_amr_binary_v1; downstream
+# jobs read that, not this output. See scripts/freeze_dataset.py.
 #SBATCH --job-name=stage-card-data
 #SBATCH --partition=day
 #SBATCH --cpus-per-task=8
@@ -24,9 +26,19 @@ cd "$ROOT"
 source .venv/bin/activate
 mkdir -p data/card_raw data/card_amr_binary logs
 
+# The canonical split. Rebuilding must reproduce it byte for byte; if the
+# checksums below ever fail, the builder or the raw inputs drifted and every
+# downstream number would silently move.
+
 python -c 'import Bio' || pip install --no-cache-dir -r requirements.txt
 
 python scripts/prepare_card_dataset.py --raw-dir data/card_raw --output-dir data/card_amr_binary
+
+if [ -f "results/dataset_manifest_card_amr_binary_v1.json" ]; then
+  echo
+  echo "--- checking rebuild against the frozen manifest ---"
+  python scripts/freeze_dataset.py verify --version card_amr_binary_v1 --data-dir data/card_amr_binary
+fi
 
 python - <<'PY'
 import csv

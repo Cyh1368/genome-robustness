@@ -1,0 +1,79 @@
+{
+  "version": "card_amr_binary_v1",
+  "created_utc": "2026-11-28T03:51:33+00:00",
+  "task": "CARD antibiotic-resistance binary classification",
+  "columns": [
+    "sequence",
+    "label"
+  ],
+  "seed": 42,
+  "builder": "scripts/prepare_card_dataset.py",
+  "note": "Canonical frozen split. Downstream jobs must pass --reuse data/frozen/card_amr_binary_v1 so every model is scored on byte-identical data.",
+  "splits": {
+    "train": {
+      "rows": 8802,
+      "positives": 4401,
+      "controls": 4401,
+      "unique_sequences": 8750,
+      "total_bases": 8093300,
+      "median_length_nt": 861,
+      "sha256": "0469b59fe1d5821e2bb5aa7090d51d5315cada9017179cb5aff12f19fc3633ff"
+    },
+    "dev": {
+      "rows": 1886,
+      "positives": 943,
+      "controls": 943,
+      "unique_sequences": 1880,
+      "total_bases": 1719013,
+      "median_length_nt": 864,
+      "sha256": "06b7d1f91d0ba31f083539072445a1c194e8891d3e2c790813d510ca0f385236"
+    },
+    "test": {
+      "rows": 1888,
+      "positives": 944,
+      "controls": 944,
+      "unique_sequences": 1884,
+      "total_bases": 1723684,
+      "median_length_nt": 861,
+      "sha256": "818c3103ad46c0aef596d17070020c55115e9653b1b5663be423938847b351a0"
+    }
+  },
+  "raw_inputs": {
+    "card": {
+      "sha256": "94b89501fc26daafbe65e4151c17a8b007dc1272c4f8201737e44e44cdd4c065",
+      "bytes": 4366637
+    },
+    "ecoli_k12_fna": {
+      "sha256": "a96d3cfa58c88d477013c768f90a11d2386d42a70d566abfb6d9013dcbd24255",
+      "bytes": 1379902
+    },
+    "ecoli_k12_gff": {
+      "sha256": "afdf03dc1d06e423d874ee29d9e0df14f5d32baf893f4da9f93aa721eb5f495e",
+      "bytes": 387627
+    },
+    "salmonella_lt2_fna": {
+      "sha256": "2996f647c223d4c5b3e0f1a0940025614b39cad5c0c1a00b73f264e3b718d59a",
+      "bytes": 1471540
+    },
+    "salmonella_lt2_gff": {
+      "sha256": "188ca7469b69759b2e95d8486b9b799ccf20e789bd00e8fd490e3fb09c1972a1",
+      "bytes": 549128
+    },
+    "pseudomonas_pao1_fna": {
+      "sha256": "9433cb94b3f21fa40e94d0d9454996fcca39da1d49074b9b22b6a459e63ca510",
+      "bytes": 1787220
+    },
+    "pseudomonas_pao1_gff": {
+      "sha256": "e6b8bc796af95342acd5c170ecf5003e75135c894b1c22f8c4b46c51c4bdf7f0",
+      "bytes": 365531
+    },
+    "bacillus_168_fna": {
+      "sha256": "1a9e4f66533db783e9ecb6727355993a16a00ef36fa512dcac2de39eff1ae8c5",
+      "bytes": 1248396
+    },
+    "bacillus_168_gff": {
+      "sha256": "a3e6d29c34ac0d4b7581e17902f9efc1d7737726ec3d5c1896d8ed40eaa0a881",
+      "bytes": 550736
+    }
+  }
+}

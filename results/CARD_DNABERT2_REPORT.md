@@ -124,12 +124,12 @@ current Slurm start estimates across compatible GPU partitions
 `gpu_h100`; to repeat this report's exact hardware, override with
 `--partition=gpu --gres=gpu:a5000:1`.
 
-### Independent re-run (2026-11-28)
+### Independent re-run (2026-11-28) — and a correction
 
 Milestones M1 and M2 were rebuilt from a bare clone and re-run. The dataset
-reproduced exactly (4,401 / 943 / 944 CARD positives with balanced controls) and
-all variant-generator invariants held. The model reproduced within run-to-run
-variance rather than bit-for-bit:
+reproduced the reported split **sizes** exactly (4,401 / 943 / 944 CARD positives
+with balanced controls) and all variant-generator invariants held. The model
+came out about a point lower:
 
 | Metric | Re-run (job 34909977, H100, 5 m 15 s) | This report (job 32221728, A5000, 10 m 22 s) |
 | --- | ---: | ---: |
@@ -139,10 +139,19 @@ variance rather than bit-for-bit:
 | Test loss | 0.1676 | 0.1520 |
 | Selected checkpoint | `checkpoint-600` @ epoch 2.18 | `checkpoint-600` @ epoch 2.18 |
 
-The split *sizes* are fixed by the CARD counts and match exactly, but
-`prepare_card_dataset.py` shuffles the control pool before the ARO terms on one
-shared `random.Random(42)`, so split *membership* depends on the deduplicated
-control count, which in turn depends on the four RefSeq assemblies being
-byte-identical. Treat about ±1 point of macro-F1 as this baseline's
-reproduction noise floor, and archive `data/card_amr_binary/` if a later
-milestone needs this exact test set. See REPRODUCE.md for details.
+This was first written up as "within run-to-run variance". **That was wrong.**
+Chasing the cause found that `prepare_card_dataset.py` built the control pool
+with `list(set(controls))`, and Python's default hash randomization makes set
+order vary per process — which then propagates through `rng.shuffle` into the
+ARO split. Two runs of the same script on the same cached input produced test
+splits sharing only about **11%** of their sequences. The two rows of the table
+above were therefore measured on essentially unrelated test sets, and the
+~1-point difference is not a meaningful comparison.
+
+Fixed in milestone M2.5: the builder now sorts instead of iterating a set, the
+canonical split is frozen and checksummed
+(`results/dataset_manifest_card_amr_binary_v1.json`), and every downstream job
+verifies those checksums before using GPU time. See
+[REPRODUCE.md](REPRODUCE.md). The numbers in this report's Summary still refer to
+the original A5000 run on the pre-freeze draw; the re-baseline on the frozen
+split supersedes them.

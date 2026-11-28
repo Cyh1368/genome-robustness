@@ -57,12 +57,17 @@ def card_positives(raw: Path) -> list[tuple[str, str]]:
                     if 90 <= len(sequence) <= 2500:
                         positives.append((aro, sequence))
     # Keep one copy of duplicate alleles and avoid unusually common AROs dominating.
-    unique = {(aro, sequence) for aro, sequence in positives}
+    # sorted(), not list(): set iteration order depends on PYTHONHASHSEED, and the
+    # order feeds straight into rng.sample() and into the ARO split order. With
+    # list(set(...)) the same script on the same input produced test sets that
+    # shared only ~11% of their sequences between runs.
+    unique = sorted({(aro, sequence) for aro, sequence in positives})
     by_aro: dict[str, list[str]] = defaultdict(list)
     for aro, sequence in unique:
         by_aro[aro].append(sequence)
     rng = random.Random(42)
-    return [(aro, sequence) for aro, seqs in by_aro.items() for sequence in rng.sample(seqs, min(20, len(seqs)))]
+    return [(aro, sequence) for aro, seqs in sorted(by_aro.items())
+            for sequence in rng.sample(seqs, min(20, len(seqs)))]
 
 
 def genome_controls(raw: Path) -> list[str]:
@@ -86,7 +91,8 @@ def genome_controls(raw: Path) -> list[str]:
             text = re.sub("[^ACGT]", "", str(gene).upper())
             if 90 <= len(text) <= 2500:
                 controls.append(text)
-    return list(set(controls))
+    # sorted(), not list(): see the PYTHONHASHSEED note in card_positives().
+    return sorted(set(controls))
 
 
 def write_split(path: Path, rows: list[tuple[str, int]]) -> None:
@@ -100,7 +106,22 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--raw-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--reuse", type=Path, default=None,
+                        help="Copy a frozen split from this directory instead of rebuilding "
+                             "it. Downstream jobs use this so that every model is measured "
+                             "on byte-identical data; see scripts/freeze_dataset.py.")
     args = parser.parse_args()
+
+    if args.reuse is not None:
+        for split in ("train", "dev", "test"):
+            src = args.reuse / f"{split}.csv"
+            if not src.is_file():
+                raise SystemExit(f"--reuse: {src} is missing")
+            args.output_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, args.output_dir / f"{split}.csv")
+            print(f"{split}: reused {src}")
+        return
+
     args.raw_dir.mkdir(parents=True, exist_ok=True)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     positives = card_positives(args.raw_dir)

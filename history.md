@@ -2,6 +2,22 @@
 
 =====
 
+[2026-11-28 04:05:00]
+Milestone M2.5: found and fixed a dataset reproducibility bug, then froze the canonical split.
+
+- Investigating the ~1 point macro-F1 gap from the M2 re-run turned up the real cause: `prepare_card_dataset.py` built the control pool with `list(set(controls))`, and Python's default hash randomization makes set iteration order vary per process. That order feeds `rng.shuffle(controls)` and then the ARO split, so the split was redrawn every run.
+- Measured it: two runs of the same script on the same cached raw input produced identically sized test splits sharing only 204 of 1886 distinct sequences (~11%). The earlier "exact match" check passed because it compared split sizes, which are fixed by the CARD counts and prove nothing on their own.
+- Corrected the writeups. The M2 re-run was not "within run-to-run variance"; it was measured on a test set ~89% different from the reference one, so that comparison was meaningless.
+- Fixed the builder to sort where it iterated a set, in both `card_positives` and `genome_controls`, and added `scripts/verify_dataset_determinism.sbatch` as a regression test. It now reports byte-identical splits across `PYTHONHASHSEED=1` and `7`, same row order.
+- Added `scripts/freeze_dataset.py`: freezes a split, writes a tarball, and records SHA256s plus row/class/base statistics and raw-input provenance in a committed manifest. `verify` mode checks them.
+- Froze the canonical split as `data/frozen/card_amr_binary_v1` (manifest `results/dataset_manifest_card_amr_binary_v1.json`); test split is 1888 rows, 944 positives, 1863 valid CDS, 941 distinct ARO groups.
+- Added `--reuse <dir>` to the builder so downstream jobs copy a frozen split instead of redrawing one, and pointed the training, M1-verification and evaluation jobs at the frozen directory. Training and evaluation now verify the checksums before spending GPU time.
+- Added `scripts/build_split_metadata.py` plus its sbatch wrapper, writing `split.meta.csv` sidecars (row, label, ARO-or-genome group, length, valid-CDS). Sidecars rather than extra CSV columns, because DNABERT-2's `train.py` reads a 3-column CSV as sequence-pair classification.
+- Preserved the pre-freeze draw under `data/card_amr_binary_pre_freeze/` and renamed the superseded artifacts with a `PREFREEZE` marker instead of deleting them.
+- Re-running M1 verification on the frozen split: 1863/1888 valid CDS, all variant-generator invariants hold.
+- Re-baselining M2 on the frozen split is queued; all GPU partitions were fully subscribed at the time of writing.
+=====
+
 [2026-11-28 03:20:00]
 Rebuilt the whole environment from a bare clone and re-ran milestones M1 and M2 end to end.
 

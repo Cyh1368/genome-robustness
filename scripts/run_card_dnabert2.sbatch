@@ -26,11 +26,23 @@ source .venv/bin/activate
 export HF_HOME="$ROOT/.cache/huggingface"
 export TRANSFORMERS_CACHE="$HF_HOME"
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-mkdir -p "$HF_HOME" data/card_amr_binary outputs logs
+mkdir -p "$HF_HOME" outputs logs
+
+# Always train and score on the frozen canonical split, never on a fresh draw:
+# before the freeze, two runs of the builder shared only ~11% of their test
+# sequences, which makes any cross-model comparison meaningless.
+DATA_DIR="${DATA_DIR:-$ROOT/data/frozen/card_amr_binary_v1}"
 
 python -c 'import torch, transformers, peft, Bio, sklearn, accelerate'
-test -s data/card_amr_binary/train.csv
+test -s "$DATA_DIR/train.csv" -a -s "$DATA_DIR/dev.csv" -a -s "$DATA_DIR/test.csv" \
+  || { echo "missing frozen split at $DATA_DIR; run stage_card_dnabert2.sbatch then" \
+             "scripts/freeze_dataset.py freeze --version card_amr_binary_v1" >&2; exit 1; }
 test -d DNABERT_2/finetune
+
+if [ -f "$ROOT/results/dataset_manifest_card_amr_binary_v1.json" ]; then
+  echo "--- verifying dataset checksums before spending GPU time ---"
+  python scripts/freeze_dataset.py verify --version card_amr_binary_v1 --data-dir "$DATA_DIR"
+fi
 
 # Bouchet's container Python has no Python.h, so DNABERT-2's optional Triton
 # flash-attention JIT cannot build. Select the supported PyTorch attention
@@ -40,7 +52,7 @@ bash scripts/patch_dnabert2_attention.sh
 cd DNABERT_2/finetune
 python train.py \
   --model_name_or_path zhihan1996/DNABERT-2-117M \
-  --data_path "$ROOT/data/card_amr_binary" \
+  --data_path "$DATA_DIR" \
   --kmer -1 \
   --run_name card_amr_binary_dnabert2 \
   --model_max_length 512 \

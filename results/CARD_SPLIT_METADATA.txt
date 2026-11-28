@@ -1,0 +1,15 @@
+mapping CARD sequences to ARO terms…
+  6351 distinct CARD sequences
+mapping control CDS sequences to source genomes…
+  18045 distinct control CDS sequences
+train: 8802 rows -> train.meta.csv (4374 groups, 0 unmatched)
+dev: 1886 rows -> dev.meta.csv (942 groups, 0 unmatched)
+test: 1888 rows -> test.meta.csv (945 groups, 0 unmatched)
+
+Metadata is a sidecar on purpose: do not append these columns to the split CSVs, train.py reads a 3-column CSV as sequence pairs.
+
+--- sanity: group counts in the test sidecar ---
+  1888 rows; 941 distinct ARO groups among positives; control groups: ['genome:bacillus_168', 'genome:ecoli_k12', 'genome:pseudomonas_pao1', 'genome:salmonella_lt2']
+  unmatched: 0
+  valid CDS: 1863 / 1888
+Metadata build complete (2026-11-27T22:53:42-05:00)

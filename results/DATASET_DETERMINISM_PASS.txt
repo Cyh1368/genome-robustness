@@ -1,0 +1,27 @@
+=== building the same split twice under different hash seeds ===
+train: 4401 CARD positives, 4401 controls
+dev: 943 CARD positives, 943 controls
+test: 944 CARD positives, 944 controls
+train: 4401 CARD positives, 4401 controls
+dev: 943 CARD positives, 943 controls
+test: 944 CARD positives, 944 controls
+
+=== checksums ===
+  train  IDENTICAL  0469b59fe1d5821e…
+  dev  IDENTICAL  06b7d1f91d0ba31f…
+  test  IDENTICAL  818c3103ad46c0ae…
+  train: 8750 unique sequences, 8750 shared (100.0%), row order identical: True
+  dev: 1880 unique sequences, 1880 shared (100.0%), row order identical: True
+  test: 1884 unique sequences, 1884 shared (100.0%), row order identical: True
+
+Determinism PASS: PYTHONHASHSEED no longer changes the split.
+
+=== --reuse round-trip ===
+train: reused /tmp/tmp.8Uudz0GTTS/train.csv
+dev: reused /tmp/tmp.8Uudz0GTTS/dev.csv
+test: reused /tmp/tmp.8Uudz0GTTS/test.csv
+  train  reused byte-identical
+  dev  reused byte-identical
+  test  reused byte-identical
+
+Determinism verification complete (2026-11-27T22:51:34-05:00)
