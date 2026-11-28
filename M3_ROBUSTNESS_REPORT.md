@@ -50,13 +50,24 @@ Macro-F1 on unedited sequences: **0.9666**.
 | DFR frameshift | 0.0020 | [0.0010, 0.0035] |
 | DFR nonsense | 0.0026 | [0.0013, 0.0048] |
 
+Embedding shift (‖h(variant) − h(anchor)‖, mean over valid CDS at p=0.3),
+corrected after the pooling bug was found:
+
+| condition | shift | 95% CI (ARO-clustered) |
+|---|---|---|
+| synonymous | 2.000 | [1.865, 2.165] |
+| missense | **2.679** | [2.418, 3.197] |
+| destructive (frameshift/nonsense) | **0.166** | [0.160, 0.175] |
+
 Key contrasts:
 
 - **MFR − SFR = +0.0490** (0.1247 vs 0.0758). CIs do not overlap.
 - **SFR − CFR = +0.0193**, and at p=0.05 and p=0.1 the sign is *negative*
   (−0.0038, −0.0009).
-- **ESR missense/synonymous = 0.979** — below 1.
-- **ESR destructive/synonymous = 1.060**.
+- **ESR missense/synonymous = 1.340**, CIs [2.418, 3.197] vs [1.865, 2.165] — do
+  not overlap, so the direction is not sampling noise.
+- **ESR destructive/synonymous = 0.083** — the proposal's metric, and it lands an
+  order of magnitude below the 1 the proposal wanted.
 
 Dose response, SFR: 0.0058 (p=0.05, ~16 nt) → 0.0132 (p=0.1, ~33 nt) → 0.0758
 (p=0.3, ~98 nt).
@@ -90,15 +101,43 @@ changing edits than to protein-preserving ones at matched edit size — there is
 something genetic-code-shaped in there. It is weak (0.12 vs 0.08), but it is real
 and it is the right sign.
 
-**4. The embedding geometry contradicts the classification geometry.**
-ESR missense/synonymous = 0.979 < 1: in representation space, protein-*changing*
-edits move the embedding slightly *less* than protein-preserving ones. Yet at the
-logit level missense flips 1.6x more often. The classifier head is therefore doing
-work the representation is not — the flip-rate asymmetry is not inherited from
-embedding structure. This is the most interesting result in M3, because it says
-precisely where M5 has to intervene: the representation, not the head. It also
-means the proposal's ESR metric, defined as destructive/synonymous, would have
-reported 1.06 ("looks fine") and hidden this.
+**4. The corrected embedding geometry agrees with the classification geometry, and
+confirms finding 2 numerically.**
+
+*This finding previously read the opposite way.* The first version reported
+missense/synonymous = 0.979 < 1 and concluded that the classifier head was doing
+work the representation was not. That was an artifact of a pooling bug:
+`out.hidden_states[-1]` was read as "last layer", but DNABERT-2's custom model
+returns `hidden_states` as a single `(B, L, H)` tensor, so `[-1]` selected the last
+**sequence in the batch**, and the masked mean then broadcast `(L, H)` against a
+`(B, L, 1)` mask. Every "pooled embedding" was a function of one arbitrary batch
+member, moving ~3.9 on vectors of norm ~4.4 when its padding partner changed. Flip
+rates, macro-F1 and all of M4 are unaffected — logits were verified
+padding-invariant to 1e-6, and re-running the whole evaluation after the fix
+reproduces every flip rate bit-for-bit. See `history.md`.
+
+With correct pooling the ratio is **1.340** with non-overlapping CIs. There is no
+head-versus-representation paradox. Corrected, the embedding numbers say two useful
+things:
+
+- **At matched edit size the model does have genetic-code structure.** Missense
+  edits — same codon positions, same number of edits, only the amino-acid outcome
+  differing — displace the representation 34% further than synonymous ones. That is
+  the representation-level counterpart of MFR > SFR, so the fragility is not a total
+  failure to respect the genetic code; the signal is present but weak (2.68 vs 2.00
+  on a representation of norm ~4.4).
+- **The proposal's ESR metric fails, for the construction reason in finding 2.**
+  Destructive/synonymous = 0.083: frameshift and nonsense variants move the
+  embedding **12x less** than synonymous recodings, not more. The proposal defines
+  this ratio as "higher is better" and expects it above 1. It cannot be, given that
+  a frameshift is a 1-nucleotide edit and a p=0.3 recoding is ~98 nucleotides. ESR
+  on these two conditions is an edit-size meter wearing a biology label, exactly
+  like DFR. This is the strongest evidence in M3 that the destructive arm needed
+  redefining, and it is why MFR carries the sensitivity claim here.
+
+Pre-fix and post-fix numbers are not comparable; the pre-fix file is kept as
+`robustness_dnabert2_card_test_BADPOOL.json` so the size of the error is auditable
+(4.83 → 2.00 for the synonymous shift).
 
 **5. Fragility concentrates on the resistance class in the opposite direction to
 naive expectation.** Among label=0 (non-resistant) rows, SFR = 0.100; among
@@ -128,12 +167,20 @@ intent (a real robustness gain, no capability loss, no collapse):
 |---|---|
 | SFR drops ≥ 10 points | SFR drops by a significant margin under the ARO-clustered CI, **and** MFR − SFR widens |
 | macro-F1 within 2 points | unchanged — 0.9666 → ≥ 0.947 |
-| DFR does not go down | MFR does not go down, and ESR missense/synonymous rises above 1 |
+| DFR does not go down | MFR does not fall, **and** ESR missense/synonymous rises above its baseline of 1.340 |
 
 The third row is the substantive change, and the anti-collapse requirement the
 proposal itself names ("a model that ignores its input will get a perfect SFR") is
 exactly why MFR must be held rather than relaxed: SFR can always be driven to zero
 by a model that stops responding, and MFR is what forbids that.
+
+One consequence of the corrected baseline worth stating plainly: an earlier draft
+of this project set M5's target as "push the missense/synonymous ESR ratio above 1".
+The corrected baseline is already 1.340, so that target would have been met by doing
+nothing. The target is now *increase* the ratio from 1.340, which is a real and
+falsifiable bar. This is the second time the pre-fix embedding numbers would have
+led to a wrong experimental decision — the first was concluding the representation
+carried no genetic-code signal.
 
 ## Deviations from the proposal
 
@@ -142,8 +189,11 @@ by a model that stops responding, and MFR is what forbids that.
    destructive measure at all.
 2. **DFR demoted to a reported-but-unused metric**, for the reason above.
 3. **ESR reported as two ratios** (destructive/synonymous and missense/synonymous)
-   rather than the proposal's single destructive/synonymous ratio, because the
-   single ratio hides finding 4.
+   rather than the proposal's single destructive/synonymous ratio. The corrected
+   numbers show why this mattered: the proposal's ratio is 0.083 and the matched one
+   is 1.340. Reporting only the proposal's metric would have concluded the model has
+   no genetic-code structure in its representations, when the matched comparison
+   says it does.
 4. **ARO-clustered bootstrap CIs.** The proposal asks for bootstrap CIs "on the
    per-class results"; clustering by ARO group is the version that is actually
    valid for a metric whose unit of exchangeability is a gene family, not a row.

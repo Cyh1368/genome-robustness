@@ -2,7 +2,7 @@
   "model_path": "/nfs/roberts/project/cpsc4710/cpsc4710_ch2499/genome-robustness/outputs/card_amr_binary_dnabert2",
   "data_dir": "/nfs/roberts/project/cpsc4710/cpsc4710_ch2499/genome-robustness/data/frozen/card_amr_binary_v1",
   "split": "test",
-  "timestamp_utc": "2026-11-28T04:23:50+00:00",
+  "timestamp_utc": "2026-11-28T06:07:21+00:00",
   "seed": 0,
   "variants_per_seq": 5,
   "max_length": 512,
@@ -45,11 +45,11 @@
   "dfr_nonsense": 0.0025764895330112727,
   "dfr_combined": 0.002308105206655931,
   "embedding_shift": {
-    "synonymous": 4.834477319873537,
-    "destructive": 5.125184414906291,
-    "missense": 4.732378232626267,
-    "ratio_destructive_over_synonymous": 1.0601320630542037,
-    "ratio_missense_over_synonymous": 0.9788810494926594
+    "synonymous": 2.0000053409025096,
+    "destructive": 0.16631006301739126,
+    "missense": 2.679186404263276,
+    "ratio_destructive_over_synonymous": 0.0831548094478304,
+    "ratio_missense_over_synonymous": 1.3395896248228434
   },
   "by_label": {
     "0": {
@@ -141,16 +141,16 @@
       "hi95": 0.004033198910885849
     },
     "shift_synonymous": {
-      "lo95": 4.6616335638141395,
-      "hi95": 5.163466164112707
+      "lo95": 1.8651229579604274,
+      "hi95": 2.1652507514825996
     },
     "shift_destructive": {
-      "lo95": 4.947939863526298,
-      "hi95": 5.449982529521931
+      "lo95": 0.16031328134985787,
+      "hi95": 0.17482339508434983
     },
     "shift_missense": {
-      "lo95": 4.589562739333225,
-      "hi95": 4.950476705944633
+      "lo95": 2.4174958404300844,
+      "hi95": 3.196819025274387
     }
   }
 }
