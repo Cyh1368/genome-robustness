@@ -382,3 +382,23 @@ The shape is the same as the seven code corrections, one level up: **numbers tra
 documents drift, and only re-deriving them from the artifact that produced them detects the drift.**
 Every one of the five above was plausible enough to survive reading. None would have been caught by
 re-reading the prose.
+
+=====
+[2026-12-10 23:34:52]
+Prepared a concise project report covering the research question, related work, methods, experiments, findings, and limitations.
+- Used the frozen CARD dataset manifest for split sizes, class balance, and sequence lengths.
+- Reported corrected missense-control results and explained the earlier invalidation.
+- Compared classification-only and contrastively trained DNABERT-2, with Nucleotide Transformer as a second backbone.
+- Included numerical results, uncertainty intervals, targeted-search findings, and ablation and recoding-rate analyses.
+- Cited six related works and noted the limits of protein-preserving edits and dataset generalization.
+=====
+
+=====
+[2026-12-10 23:35:19]
+Prepared the project report and its history entries for a Git commit and push.
+- Confirmed the current branch is main.
+- Confirmed origin points to the genome-robustness repository.
+- Included the requested project report in the commit.
+- Included the required history entries with the report.
+- Checked the worktree before staging the changes.
+=====
